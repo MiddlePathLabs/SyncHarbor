@@ -475,3 +475,50 @@ test('throttleLimitBytes keeps a stored 0 and falls back when nothing parses', (
   assert.equal(lftp.throttleLimitBytes('not a number', 512), 512 * 1024);
   assert.equal(lftp.throttleLimitBytes('', 512), 512 * 1024);
 });
+
+// ------------------------------------------------------------------ FTPS
+
+// An FTPS connection (explicit TLS on port 21): the same scripts, logged in
+// with the TLS settings and an ftp:// open instead of ssh and sftp://.
+const FTPS_OPEN = 'set ftp:ssl-allow yes\nset ftp:ssl-force yes\nset ftp:ssl-protect-data yes\nset ftp:ssl-protect-list yes\n' +
+  'set ssl:verify-certificate yes\nopen -p "21" -u "tester,testing-password" ftp://"ftp.example.com"\n';
+const ftpsOpts = (base) => ({ ...base, protocol: 'ftps', host: 'ftp.example.com', port: 21, key: null });
+
+test('every script of an FTPS connection logs in with explicit TLS and runs no ssh', () => {
+  const scripts = {
+    syncPush: lftp.syncScript(ftpsOpts(syncOpts('push', DEFAULT_PROFILE, false))),
+    syncPull: lftp.syncScript(ftpsOpts(syncOpts('pull', DEFAULT_PROFILE, false))),
+    preCheck: lftp.preCheckScript(ftpsOpts({ ...CONNECTION, sshBin: sshBinFor('r1'), remoteDir: '/in' })),
+    verify: lftp.remoteListingVerifyScript(ftpsOpts({ ...CONNECTION, sshBin: sshBinFor('r1'), remoteDir: '/in' }), ['/in']),
+    cleanup: lftp.cleanupScript(ftpsOpts({ ...CONNECTION, sshBin: sshBinFor('r1'), remoteDir: '/in' })),
+    probe: lftp.reconcileProbeScript(ftpsOpts({ ...CONNECTION, sshBin: sshBinFor('r1'), remoteDir: '/in' })),
+    move: lftp.reconcileMoveScript(ftpsOpts({ ...CONNECTION, sshBin: sshBinFor('r1'), remoteDir: '/in', names: ['a'] })),
+    explorer: lftp.explorerScript(ftpsOpts(explorerOpts('pull', {
+      item: { isDirectory: false, remotePath: '/in/a.bin', localPath: '/local-pull/a.bin' }
+    })))
+  };
+  for (const [name, script] of Object.entries(scripts)) {
+    assert.ok(script.startsWith(FTPS_OPEN), `${name} starts with the FTPS login:\n${script}`);
+    assert.doesNotMatch(script, /sftp:connect-program|sftp:\/\/|ssh -a -x/, `${name} runs no ssh`);
+  }
+});
+
+test('an FTPS connection can turn certificate verification off, and never offers the key placeholder', () => {
+  const script = lftp.preCheckScript({ ...CONNECTION, protocol: 'ftps', verifyCertificate: false, port: 21, pass: '', key: null, remoteDir: '/in' });
+  assert.match(script, /^set ssl:verify-certificate no$/m);
+  assert.match(script, /^open -p "21" -u "tester," ftp:\/\/"sftp"$/m);
+});
+
+test('connectLines keeps an SFTP login byte for byte, and protocol helpers default to SFTP', () => {
+  const ssh = 'set sftp:connect-program "ssh -a -x"\n';
+  assert.equal(lftp.connectLines({ host: 'h;!x', port: 22, login: 'u"' }, 'p', ssh),
+    `${ssh}open -p "22" -u "u\\",p" sftp://"hx"\n`);
+  assert.equal(lftp.connectLines({ protocol: 'sftp', host: 'h', port: 22, login: 'u' }, 'p', ssh),
+    `${ssh}open -p "22" -u "u,p" sftp://"h"\n`);
+  assert.match(lftp.connectLines({ protocol: 'ftps', host: 'h;rm', port: 21, login: 'u' }, 'p', ssh), /ftp:\/\/"hrm"\n$/);
+  assert.equal(lftp.connectionProtocol(undefined), 'sftp');
+  assert.equal(lftp.connectionProtocol('FTPS'), 'sftp');
+  assert.equal(lftp.connectionProtocol('ftps'), 'ftps');
+  assert.equal(lftp.defaultPortFor('ftps'), 21);
+  assert.equal(lftp.defaultPortFor('sftp'), 22);
+});

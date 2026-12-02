@@ -243,6 +243,16 @@
     <form id="job-form" class="settings-form" novalidate>
       <div class="form-grid">
 
+        <!-- What the job is called -->
+        <div class="form-section">
+          <h4>Name</h4>
+        </div>
+        <div class="form-group full-width">
+          <label for="job-name">Job name</label>
+          <input type="text" id="job-name" maxlength="80" placeholder="e.g. Movies to NAS">
+          <span class="field-hint" id="job-name-hint">Shown in the job list, the explorer and notifications. Optional; without one the job's ID is shown. Renaming never changes the ID</span>
+        </div>
+
         <!-- What transfers, and where -->
         <div class="form-section">
           <h4>Connection and direction</h4>
@@ -492,22 +502,37 @@
 
         <!-- Server Credentials -->
         <div class="form-section">
-          <h4>SFTP server connection</h4>
+          <h4>Server connection</h4>
+        </div>
+        <div class="form-group full-width">
+          <label for="protocol">Protocol</label>
+          <select id="protocol">
+            <option value="sftp">SFTP (SSH)</option>
+            <option value="ftps">FTPS (explicit TLS)</option>
+          </select>
+          <span class="field-hint">SFTP runs over SSH, port 22 by default. FTPS is FTP upgraded to TLS with AUTH TLS, port 21 by default; a server that does not offer TLS is refused</span>
         </div>
         <div class="form-group full-width">
           <label for="host">Host IP or domain</label>
           <input type="text" id="host" placeholder="e.g. sftp.example.com">
-          <span class="field-hint">The SFTP server IP address or host domain</span>
+          <span class="field-hint">The server's IP address or host domain</span>
         </div>
         <div class="form-group">
-          <label for="port">SFTP port</label>
+          <label for="port">Port</label>
           <input type="number" id="port" placeholder="22">
-          <span class="field-hint">Port of the SFTP server, 22 by default</span>
+          <span class="field-hint" id="port-hint">Port of the SFTP server, 22 by default</span>
         </div>
         <div class="form-group">
           <label for="login">Username</label>
           <input type="text" id="login" placeholder="login username">
-          <span class="field-hint">SFTP account login username</span>
+          <span class="field-hint">Account login username</span>
+        </div>
+        <div class="form-group full-width toggle-group" id="ftps-verify-group" style="display: none;">
+          <label class="toggle-switch">
+            <input type="checkbox" id="ftpsVerifyCertificate" checked>
+            <span class="slider"></span>
+          </label>
+          <span class="toggle-label">Verify the server's TLS certificate (turn off only for a self-signed certificate you trust)</span>
         </div>
         <div class="form-group full-width">
           <label for="pass">Password</label>
@@ -515,8 +540,8 @@
           <span class="field-hint">Passphrase or password. Leave it empty if key authentication is configured, or enter <code>file:/run/secrets/name</code> to read it from a mounted file when it is used</span>
         </div>
 
-        <!-- SSH Key Handshake Panel -->
-        <div class="form-group full-width form-panel stack">
+        <!-- SSH Key Handshake Panel (SFTP only; hidden for FTPS) -->
+        <div class="form-group full-width form-panel stack" id="ssh-panel">
           <div class="form-panel-title">
             <span><i data-lucide="key"></i>SSH key authentication</span>
             <span id="ssh-key-status" class="status-badge">Not configured</span>

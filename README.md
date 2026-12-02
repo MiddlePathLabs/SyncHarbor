@@ -4,7 +4,7 @@
 [![Container image](https://img.shields.io/badge/image-ghcr.io-blue?style=flat-square&logo=github)](https://github.com/MiddlePathLabs/SyncHarbor/pkgs/container/syncharbor)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue?style=flat-square)](LICENSE)
 
-SyncHarbor moves files between an SFTP server and your NAS with `lftp`'s segmented, parallel transfers. Each transfer is a **job**: one folder pair on one connection, downloading or uploading, on its own cron schedule or the moment a file lands. One container runs as many jobs as you like, with or without a browser open, and a web UI shows their status, live progress, logs and a two-pane file explorer.
+SyncHarbor moves files between an SFTP or FTPS server and your NAS with `lftp`'s segmented, parallel transfers. Each transfer is a **job**: one folder pair on one connection, downloading or uploading, on its own cron schedule or the moment a file lands. One container runs as many jobs as you like, with or without a browser open, and a web UI shows their status, live progress, logs and a two-pane file explorer.
 
 ![The dashboard: the job list with each job's status and schedule, a download in progress, and the speed history](docs/screenshots/dashboard.png)
 
@@ -117,8 +117,10 @@ A **connection** is a server and how to sign in to it; a **job** is one folder p
 
 ### Connection
 
-- **Host IP or domain**, **SFTP port** (usually `22`) and **Username** of the SFTP server.
-- **Password**, which you only need until the SSH key is installed (next step).
+- **Protocol**: **SFTP** (over SSH, port `22`) or **FTPS (explicit TLS)**, which is FTP upgraded to TLS with `AUTH TLS`, usually on port `21`. Implicit FTPS (port `990`) is not supported.
+- **Host IP or domain**, **Port** and **Username** of the server.
+- **Password**. For SFTP you only need it until the SSH key is installed (next step). FTPS always logs in with the password.
+- **Verify the server's TLS certificate** (FTPS only, on by default). Turn it off only for a self-signed certificate you trust. An FTPS server that does not offer TLS is refused rather than used unencrypted, and both the login and the file data are encrypted. The SSH key and host key panel applies to SFTP only.
 - **Parallel files**, **Segments per file** and **Min chunk**, shared by the connection's jobs; see [Transfer tuning](#transfer-tuning-filters-and-limits).
 - **Test connection** checks the details without saving them, and says so when the connection's host key has not been confirmed yet.
 
@@ -134,6 +136,7 @@ The same SSH panel shows the server's host key and its fingerprint: press **Chec
 
 ### Jobs
 
+- **Job name** (optional): what the job is called in the Jobs list, the explorer, the log picker and notifications. Rename it any time; its ID never changes, and a job without a name is shown by its ID.
 - **Direction**: **Download** (remote to local) or **Upload** (local to remote). It is fixed once the job exists.
 - **Folders**: the remote folder on the server and the local folder in the container, under `/local-pull` or `/local-push`.
 - **Triggers**: **Job enabled** is the master switch. **Run on a schedule** takes a cron expression (for example `*/30 * * * *`, every 30 minutes, or `0 2 * * *`, daily at 2:00). An upload job can also **Run when files appear** in its local folder.
