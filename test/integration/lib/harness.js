@@ -164,7 +164,13 @@ const nfs = {
       await until(async () => (await docker(['exec', sftp.name, 'nc', '-z', '-w', '2', this.ip, '2049'])).code === 0,
         { timeoutMs: 30000, label: 'the NFS server to listen' });
     } catch (err) {
-      this.skipReason = `the NFS server did not come up: ${err.message}`;
+      // What the container itself says: the entrypoint runs under set -e, so
+      // a failed mount or rpc.nfsd ends it, and only its log says which.
+      const state = await docker(['inspect', '-f', '{{.State.Status}} exit={{.State.ExitCode}}', this.name]);
+      const logs = await docker(['logs', '--tail', '15', this.name]);
+      const said = `${logs.stdout}${logs.stderr}`.trim().split('\n').join(' | ');
+      this.skipReason = `the NFS server did not come up: ${err.message} ` +
+        `(container ${state.stdout.trim() || 'gone'}${said ? `; log: ${said}` : ''})`;
       await docker(['rm', '-f', this.name]);
     }
     if (!this.skipReason) await this.probeMount();
