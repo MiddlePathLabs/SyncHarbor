@@ -25,7 +25,7 @@ it was renamed and published as a new repository,
 starting from a single initial commit. The fork's full history (Phase 0 to
 Phase 4) is not part of this repository; the owner keeps it in a private
 archive, and the commit ids in these documents refer to it. Upstream's own
-history is in cj0r/lftp-sync-manager. The image is `middlepathlabs/syncharbor`. Upstream's
+history is in cj0r/lftp-sync-manager. The image is `ghcr.io/middlepathlabs/syncharbor`, on the GitHub Container Registry. Upstream's
 copyright and the GPL-3.0 notice are kept in `LICENSE`, `NOTICE` and the
 README's credits.
 

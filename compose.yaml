@@ -1,6 +1,6 @@
 services:
   syncharbor:
-    image: middlepathlabs/syncharbor:latest
+    image: ghcr.io/middlepathlabs/syncharbor:latest
     container_name: syncharbor
     restart: unless-stopped
     # Reaps orphaned lftp/ssh helper processes. The image already runs under

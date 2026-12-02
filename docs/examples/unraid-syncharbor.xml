@@ -12,8 +12,8 @@
 -->
 <Container version="2">
   <Name>syncharbor</Name>
-  <Repository>middlepathlabs/syncharbor:latest</Repository>
-  <Registry>https://hub.docker.com/r/middlepathlabs/syncharbor/</Registry>
+  <Repository>ghcr.io/middlepathlabs/syncharbor:latest</Repository>
+  <Registry>https://github.com/MiddlePathLabs/SyncHarbor/pkgs/container/syncharbor</Registry>
   <Network>bridge</Network>
   <MyIP/>
   <Shell>sh</Shell>

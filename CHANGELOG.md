@@ -4,6 +4,7 @@ Every release of SyncHarbor, newest first. Entries up to 2.6.3 are releases of [
 
 ## Unreleased
 
+- Images are published to the GitHub Container Registry as `ghcr.io/middlepathlabs/syncharbor`, next to the source, instead of Docker Hub. Update the `image:` line in your Compose file or Unraid template.
 - Dry Run Mode now leaves everything exactly as it found it, as documented. Before, a dry-run download still renamed the remote folder for the duration of the run, which could strand hidden files (names starting with a dot) in a temporary folder on the remote and silently break every later download; it also rewrote ownership and permissions on the local folders afterwards. Separately, hidden files left behind by an interrupted or filtered-out download are now moved back to the source folder with everything else, instead of keeping the temporary folder alive.
 - Without a password, the web UI now answers only to IP addresses, `localhost` and local names (`tower`, `*.local`, `*.lan`, `*.home.arpa`, `*.internal`), plus any listed in the new `ALLOWED_HOSTS` setting. Before, a malicious web page could reach it through DNS rebinding and use it from a browser on your network.
 - A broken sign-in cookie can no longer crash the application. Until now, one malformed cookie value sent along with a WebSocket connection could stop the whole program for everyone until the container was restarted, and sending it needed no password. Such a request is now refused, exactly like any other invalid sign-in.
