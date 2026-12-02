@@ -561,6 +561,7 @@ try {
     const newest = mine || legacy;
     if (newest) {
       run.lastCompleted = { timestamp: newest.timestamp, status: newest.status };
+      if (typeof newest.detail === 'string' && newest.detail) run.lastCompleted.detail = newest.detail;
     }
     if (legacy) claimedLegacy.add(job.direction);
   }

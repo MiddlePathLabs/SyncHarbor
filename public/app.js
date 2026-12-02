@@ -604,6 +604,31 @@ function formatLastResult(state) {
   return `${statusText} at ${endStr}`;
 }
 
+// The last-result cell: the status on one line and, for a run that failed,
+// why - wrapped, not cut off, and in the cell's title too - with a link to
+// that job's own log, where the full line is.
+function renderLastResult(job, state) {
+  const summary = formatLastResult(state);
+  const lc = state && state.lastCompleted;
+  const failed = !!(lc && (lc.outcome === 'failed' || /^failed/.test(lc.status || '')));
+  const detail = lc && typeof lc.detail === 'string' ? lc.detail : '';
+  const full = detail ? `${summary}
+${detail}` : summary;
+  return `
+    <div class="job-last-summary" title="${escapeHtml(full)}">${escapeHtml(summary)}</div>
+    ${detail ? `<div class="job-last-detail">${escapeHtml(detail)}</div>` : ''}
+    ${failed ? `<button type="button" class="link-button btn-job-log" data-job-id="${escapeHtml(job.id)}">View log</button>` : ''}`;
+}
+
+// Opens the log drawer on one job's log rather than whatever source it was
+// last left on.
+function openJobLog(jobId) {
+  renderLogSourceOptions();
+  if (logSourceSelect) logSourceSelect.value = jobId;
+  switchLogSource(jobId);
+  toggleLogsDrawer(true);
+}
+
 function renderJobs() {
   const body = document.getElementById('jobs-list-body');
   if (!body) return;
@@ -648,7 +673,7 @@ function renderJobs() {
           ${state && state.status === 'running' && speed !== undefined ? `<div class="job-speed" id="job-speed-${escapeHtml(job.id)}">${speed.toFixed(2)} Mbps</div>` : ''}
         </td>
         <td class="job-next-run">${escapeHtml(formatNextRun(state || { id: job.id, enabled: job.enabled }))}</td>
-        <td class="job-last-result">${escapeHtml(formatLastResult(state))}</td>
+        <td class="job-last-result">${renderLastResult(job, state)}</td>
         <td class="explorer-row-actions jobs-actions">
           <button class="btn-explorer-action btn-job-run" data-job-id="${escapeHtml(job.id)}" title="Run now" ${busy ? 'disabled' : ''}>
             <i data-lucide="play"></i>
@@ -674,6 +699,10 @@ function renderJobs() {
 }
 
 function wireJobRowActions() {
+  document.querySelectorAll('.btn-job-log').forEach(btn => {
+    btn.addEventListener('click', () => openJobLog(btn.getAttribute('data-job-id')));
+  });
+
   document.querySelectorAll('.btn-job-run').forEach(btn => {
     btn.addEventListener('click', async () => {
       const jobId = btn.getAttribute('data-job-id');
@@ -1646,6 +1675,10 @@ settingsForm.addEventListener('submit', async (e) => {
 
 // Console Functions
 function appendConsole(text) {
+  if (consoleOutput.dataset.placeholder) {
+    consoleOutput.textContent = '';
+    delete consoleOutput.dataset.placeholder;
+  }
   consoleOutput.textContent += text;
   if (consoleOutput.textContent.length > 200000) {
     consoleOutput.textContent = consoleOutput.textContent.substring(consoleOutput.textContent.length - 100000);
@@ -1758,8 +1791,10 @@ async function fetchLogs(target = activeLogTarget) {
     if (res.ok) {
       const logs = await res.text();
       if (logs) {
+        delete consoleOutput.dataset.placeholder;
         consoleOutput.textContent = logs;
       } else {
+        consoleOutput.dataset.placeholder = '1';
         consoleOutput.textContent = target === 'app'
           ? 'No app log lines yet.'
           : `No log lines for job ${jobDisplayNameById(target)} yet.`;

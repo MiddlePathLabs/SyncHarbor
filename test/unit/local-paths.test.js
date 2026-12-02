@@ -330,6 +330,9 @@ test('local path readiness blocks a folder that is not writable', async () => {
 
   assert.equal(result.ready, false);
   assert.match(result.error, /local folder .* is not writable/);
+  // The reason comes with it, so the user can tell a permission problem
+  // from a read-only mount.
+  assert.match(result.error, /EACCES/);
 });
 
 test('local path readiness refuses a sentinel that resolves outside the configured root', async () => {
@@ -366,4 +369,28 @@ test('local path readiness treats a hung filesystem check as not ready', async (
   assert.equal(result.ready, false);
   assert.equal(result.code, 'ETIMEDOUT');
   assert.match(result.error, /storage check timed out/);
+});
+
+test('local path readiness allows a writable job folder under a root the app cannot write to', async () => {
+  const root = tempDir();
+  const target = path.join(root, 'Movies');
+  fs.mkdirSync(target);
+  const resolved = await resolveAllowedLocalPath(target, [root]);
+  const fsPromises = {
+    realpath: fs.promises.realpath.bind(fs.promises),
+    stat: fs.promises.stat.bind(fs.promises),
+    access: async (value) => {
+      if (value === resolved.root.realPath) {
+        const error = new Error('permission denied');
+        error.code = 'EACCES';
+        throw error;
+      }
+      return fs.promises.access(value, fs.constants.W_OK);
+    },
+    statfs: async () => ({ bavail: 1, bsize: 4096 })
+  };
+
+  const result = await checkLocalPathReadiness(resolved, { fsPromises });
+
+  assert.equal(result.ready, true);
 });

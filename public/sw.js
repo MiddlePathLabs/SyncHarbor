@@ -1,4 +1,4 @@
-const CACHE_NAME = 'syncharbor-v2';
+const CACHE_NAME = 'syncharbor-v3';
 const ASSETS = [
   '/',
   '/index.html',

@@ -10,7 +10,7 @@ const os = require('os');
 const path = require('path');
 const {
   logTargetOf, logDirectionOf, logFileStem, trimmedLogText, trimStamp, createLogs,
-  DEFAULT_MAX_LINES
+  DEFAULT_MAX_LINES, filterLogText
 } = require('../../lib/logs.js');
 
 const STAMP = trimStamp(Date.UTC(2026, 10, 30, 12, 0, 0));
@@ -190,4 +190,25 @@ test('a log written by no job of this app is still trimmed by its age', () => {
   } finally {
     fs.rmSync(configDir, { recursive: true, force: true });
   }
+});
+
+// The clean view is what the log drawer loads. A run blocked before transfer
+// writes one [Storage] or [HostKey] line and nothing else; dropping it there
+// left the job's log showing "No log lines yet" for a failed run.
+test('the clean log keeps the lines the app writes itself', () => {
+  const text = [
+    '[Storage] Sync blocked before transfer: The local root /local-pull is not writable.',
+    '[HostKey] Sync blocked before transfer: the host key of sftp has not been confirmed yet',
+    '[Safety] Refusing to mirror into an empty folder.',
+    '[0] mirror -c /remote /local-pull',
+    'some unrelated lftp chatter',
+    '[Storage] 45% done 3.2MiB/s'
+  ].join('\n');
+  const cleaned = filterLogText(text, 1);
+  assert.match(cleaned, /\[Storage\] Sync blocked before transfer/);
+  assert.match(cleaned, /\[HostKey\] Sync blocked before transfer/);
+  assert.match(cleaned, /\[Safety\]/);
+  assert.doesNotMatch(cleaned, /\[0\] mirror/);
+  assert.doesNotMatch(cleaned, /unrelated lftp chatter/);
+  assert.doesNotMatch(cleaned, /45% done/);
 });

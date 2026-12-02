@@ -2611,6 +2611,29 @@ input[type="checkbox"] {
   max-width: 12rem;
 }
 
+/* The last-result cell keeps its one-line summary, and puts the reason a run
+   failed under it in full: the reason is the one thing the user needs to act
+   on, and a hover title alone does not exist on a phone. */
+.job-last-result {
+  max-width: 18rem;
+}
+
+.job-last-summary {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.job-last-detail {
+  margin-top: 2px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  color: var(--danger-bright);
+}
+
+.job-last-result .btn-job-log {
+  margin-top: 2px;
+}
+
 .jobs-actions {
   white-space: nowrap;
 }
@@ -2859,4 +2882,27 @@ input[type="checkbox"] {
   .app-confirm-card {
     animation: none;
   }
+}
+
+/* A text-only button: an action inline with other text, such as the job
+   list's "View log". */
+.link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--accent);
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.link-button:hover {
+  color: var(--text-main);
+}
+
+.link-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 2px;
 }
