@@ -788,7 +788,9 @@ function wireJobRowActions() {
 function jobFromForm(existing) {
   const direction = jobFormDirection();
   const job = existing ? { ...existing } : {
-    transferMode: 'move',
+    // Copy unless the job's "Move files" is on: nothing is removed from the
+    // source by default.
+    transferMode: 'copy',
     // Decision 2: the ownership fix is on for migrated jobs and off for new
     // ones. The runner honours the flag from 3.5 on; it is stored either way.
     fixOwnership: false,
@@ -820,6 +822,7 @@ function jobFromForm(existing) {
   } else {
     delete job.pushWatchEnabled;
   }
+  job.transferMode = document.getElementById('job-move').checked ? 'move' : 'copy';
   job.delete = document.getElementById('job-delete').checked;
   job.dryRun = document.getElementById('job-dry-run').checked;
   job.fixOwnership = jobFixOwnership.checked;
@@ -871,6 +874,7 @@ function loadJobIntoForm(job) {
   jobCronEnabled.checked = job ? !!(direction === 'pull' ? job.pullCronEnabled : job.pushCronEnabled) : false;
   jobCronSchedule.value = job ? ((direction === 'pull' ? job.pullCronSchedule : job.pushCronSchedule) || '0 * * * *') : '0 * * * *';
   jobWatchEnabled.checked = job ? !!job.pushWatchEnabled : false;
+  document.getElementById('job-move').checked = job ? job.transferMode === 'move' : false;
   document.getElementById('job-delete').checked = job ? !!job.delete : false;
   document.getElementById('job-dry-run').checked = job ? !!job.dryRun : false;
   jobFixOwnership.checked = job ? job.fixOwnership === true : false;

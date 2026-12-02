@@ -971,6 +971,9 @@ function scriptInputs(run, config) {
       downBytes: sharedThrottleBytes(throttleLimitBytes(config.throttleDownloadLimit, 1024)),
       upBytes: sharedThrottleBytes(throttleLimitBytes(config.throttleUploadLimit, 512))
     },
+    // Copy unless the job asks to move: nothing is removed from the source
+    // by default (lib/lftp-script.js, syncScript).
+    transferMode: config.transferMode === 'move' ? 'move' : 'copy',
     flags: {
       syncDelete: config.delete,
       syncDryRun: config.dryRun,

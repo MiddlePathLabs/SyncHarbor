@@ -4,6 +4,7 @@ Every release of SyncHarbor, newest first. Entries up to 2.6.3 are releases of [
 
 ## Unreleased
 
+- Jobs now **copy** by default and never delete source files unless you ask them to. A new **Move files** toggle in the job editor's Behaviour section turns on the old behaviour (a download deletes each remote file once it has arrived, an upload each local file once it is uploaded). Existing jobs keep moving, and show the toggle ticked, until you untick it.
 - Images are published to the GitHub Container Registry as `ghcr.io/middlepathlabs/syncharbor`, next to the source, instead of Docker Hub. Update the `image:` line in your Compose file or Unraid template.
 - Dry Run Mode now leaves everything exactly as it found it, as documented. Before, a dry-run download still renamed the remote folder for the duration of the run, which could strand hidden files (names starting with a dot) in a temporary folder on the remote and silently break every later download; it also rewrote ownership and permissions on the local folders afterwards. Separately, hidden files left behind by an interrupted or filtered-out download are now moved back to the source folder with everything else, instead of keeping the temporary folder alive.
 - Without a password, the web UI now answers only to IP addresses, `localhost` and local names (`tower`, `*.local`, `*.lan`, `*.home.arpa`, `*.internal`), plus any listed in the new `ALLOWED_HOSTS` setting. Before, a malicious web page could reach it through DNS rebinding and use it from a browser on your network.

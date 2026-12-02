@@ -14,7 +14,7 @@ SyncHarbor moves files between an SFTP or FTPS server and your NAS with `lftp`'s
 ## Features
 
 - Jobs: several download (pull) and upload (push) jobs, on one connection or several, each with its own folders, schedule, filters and behaviour. Jobs run independently, with no browser open; editing or failing one leaves the others alone.
-- Jobs **move** files: once a file has transferred, its source copy is deleted (see [Jobs](#jobs)).
+- Jobs **copy** files and leave the source alone unless you turn on **Move files** for a job (see [Jobs](#jobs)).
 - Downloads use `lftp`'s segmented transfers (`nsegment`) and parallel file queues (`nfile`), with automatic reconnects and resumable temp files, so an interrupted download never appears under its final name.
 - Uploads on a cron schedule or the moment a file lands in the job's local folder. The folder watcher skips files your exclude filters match, so partial downloads (`*.part`, `*.!qB`) never start a run, and it stays off on NFS, which can't report other clients' changes.
 - A run queue with a per-connection limit (one run at a time by default), an optional global limit and an optional cap on ssh processes. A run whose folders overlap a running job's waits for it.
@@ -143,7 +143,7 @@ The same SSH panel shows the server's host key and its fingerprint: press **Chec
 - **Triggers**: **Job enabled** is the master switch. **Run on a schedule** takes a cron expression (for example `*/30 * * * *`, every 30 minutes, or `0 2 * * *`, daily at 2:00). An upload job can also **Run when files appear** in its local folder.
 - **Run now**, **Pause**, **Abort**, **Edit** and **Delete** are on each job's row in the Jobs list, with its status, next run and last result.
 
-Jobs **move** files. A download renames the remote folder to `<folder>_lftp` while it runs, deletes each remote file once it is safely downloaded, and puts back anything left over when it ends; an upload deletes each local file once it is uploaded. If the container stops mid-run, the next start puts the stranded files back and records the run as interrupted. A job can instead **copy** (leave the source alone) by setting `"transferMode": "copy"` on it in `config.json`; the job editor does not offer that choice yet.
+Jobs **copy** files: the source is left exactly as it was. Turn on **Move files** in a job's Behaviour section to delete each source file once it has transferred instead. A moving download renames the remote folder to `<folder>_lftp` while it runs, deletes each remote file once it is safely downloaded, and puts back anything left over when it ends; a moving upload deletes each local file once it is uploaded. If the container stops mid-run, the next start puts the stranded files back and records the run as interrupted. In `config.json` the setting is the job's `"transferMode"`, `"copy"` or `"move"`. Jobs saved before this option existed keep `"move"` (shown ticked in the editor) until you change them.
 
 Before every run the app checks the local folder: it must exist, be writable and have free space, and when its root has a sentinel file configured, that file must be there. A missing network share therefore blocks the run instead of filling the disk underneath. A remote listing that fails, or that changes while it is read, never leads to a delete or a move.
 
@@ -278,7 +278,7 @@ What changed in each release is in [CHANGELOG.md](CHANGELOG.md). Ideas and reque
 In plain terms:
 
 - **You use this software entirely at your own risk.** The author and contributors accept no responsibility or liability for any data loss, corrupted or deleted files, service interruption, exposed credentials, security incidents, bandwidth or storage costs, remote-host account suspensions or bans, or any other damages arising from the use or misuse of this software.
-- **This tool deletes files.** Jobs move files by default, deleting each source file once it has transferred, in both directions. Options like *Delete target files* (`--delete`) and the file explorer's delete actions permanently remove data on your local machine and/or remote host. **Test with Dry run mode enabled first**, and keep independent backups of anything you cannot afford to lose.
+- **This tool can delete files.** A job with *Move files* on deletes each source file once it has transferred, in both directions. Options like *Delete target files* (`--delete`) and the file explorer's delete actions permanently remove data on your local machine and/or remote host. **Test with Dry run mode enabled first**, and keep independent backups of anything you cannot afford to lose.
 - **Verify your configuration before running it against real data.** Misconfigured source/destination directories, filters, or mirror flags can delete or overwrite far more than intended. The author cannot recover data lost this way.
 - **You are responsible for your own deployment security**: network exposure, authentication, TLS, reverse-proxy configuration, credential hygiene, and access to the `/config` volume. See [Security](#security) above.
 - **You are responsible for complying with the terms of service** of any remote host, seedbox, or provider you connect to, and with all applicable laws regarding the content you transfer.

@@ -31,6 +31,24 @@ describe('pull', () => {
     assert.deepEqual(await h.sftp.entries('/downloads/A'), []);
   });
 
+  test('a copying pull downloads everything and leaves the remote folder as it was', async (h) => {
+    await seedPullRemote(h);
+    const remoteBefore = await h.sftp.hashes('/downloads/A');
+    const expected = hashTable(remoteBefore, '/downloads/A');
+    const app = await h.startApp();
+    await app.configure({ transferMode: 'copy', logLevel: 3 });
+
+    const result = await app.run('p1-pull');
+
+    assert.equal(result.refused, null, 'the pull was refused');
+    assert.equal(result.lastCompleted.status, 'success', result.log);
+    assert.deepEqual(hashTable(await app.hashes('/local-pull/A'), '/local-pull/A'), expected);
+    assert.deepEqual(await h.sftp.hashes('/downloads/A'), remoteBefore, 'the copying pull changed the remote folder');
+    assert.equal(await h.sftp.exists('/downloads/A_lftp'), false, 'the copying pull renamed the remote folder');
+    const script = h.scriptFromLog(result.log);
+    assert.doesNotMatch(script, /--Move|_lftp/);
+  });
+
   test('moves files to the local folder and leaves the remote folder empty', async (h) => {
     await seedPullRemote(h);
     const expected = hashTable(await h.sftp.hashes('/downloads/A'), '/downloads/A');
@@ -169,6 +187,23 @@ describe('pull', () => {
 });
 
 describe('push', () => {
+  test('a copying push uploads to a nonempty destination and keeps every local file', async (h) => {
+    await h.sftp.remove('/downloads/A', '/downloads/A_lftp', '/downloads/inbox');
+    await h.sftp.write('/downloads/inbox/already-there.txt', 'remote\n');
+    const app = await h.startApp();
+    const a = h.blob('copy-push-a', 30000);
+    await app.write('/local-push/up/a.bin', a);
+    await app.configure({ transferMode: 'copy', logLevel: 3 });
+
+    const result = await app.run('p1-push');
+
+    assert.equal(result.refused, null, 'the push was refused');
+    assert.equal(result.lastCompleted.status, 'success', result.log);
+    assert.equal((await app.files('/local-push/up')).length, 1, 'the copying push removed a local source file');
+    assert.equal(hashTable(await h.sftp.hashes('/downloads/inbox'), '/downloads/inbox')['/a.bin'], h.sha256(a));
+    assert.doesNotMatch(h.scriptFromLog(result.log), /--Remove-source-files/);
+  });
+
   test('a push-move copies to a missing destination first, then moves after it is stably nonempty', async (h) => {
     await h.sftp.remove('/downloads/A', '/downloads/A_lftp', '/downloads/inbox');
     const app = await h.startApp();

@@ -61,9 +61,12 @@ const mask = (s) => s.split('testing-password').join('***');
 
 // The profile, the module state and the throttle decision, gathered the way
 // server.js's scriptInputs() gathers them.
+// The snapshots are of jobs that move (the integration harness's jobs set
+// "transferMode": "move"); a copying job is tested on its own below.
 function syncOpts(direction, profile, useKey) {
   return {
     direction,
+    transferMode: 'move',
     sshBin: sshBinFor('r1'),
     key: useKey ? { ...KEY } : null,
     knownHosts: KNOWN_HOSTS,
@@ -521,4 +524,26 @@ test('connectLines keeps an SFTP login byte for byte, and protocol helpers defau
   assert.equal(lftp.connectionProtocol('ftps'), 'ftps');
   assert.equal(lftp.defaultPortFor('ftps'), 21);
   assert.equal(lftp.defaultPortFor('sftp'), 22);
+});
+
+// ---------------------------------------------------------------- copy mode
+
+test('syncScript: a copying pull mirrors the remote folder where it is and removes nothing', () => {
+  const opts = syncOpts('pull', DEFAULT_PROFILE, false);
+  for (const transferMode of ['copy', undefined]) {
+    const script = lftp.syncScript({ ...opts, transferMode });
+    assert.doesNotMatch(script, /--Move/);
+    assert.doesNotMatch(script, /_lftp/);
+    assert.doesNotMatch(script, /^mv /m);
+    assert.match(script, /^mirror -c -v "\/downloads\/A" "\/local-pull\/A"$/m);
+  }
+});
+
+test('syncScript: a copying push keeps its local source files', () => {
+  const opts = syncOpts('push', DEFAULT_PROFILE, false);
+  for (const transferMode of ['copy', undefined]) {
+    const script = lftp.syncScript({ ...opts, transferMode });
+    assert.doesNotMatch(script, /--Remove-source-files/);
+    assert.match(script, /^mirror -R -c -v "/m);
+  }
 });
