@@ -167,7 +167,28 @@ const nfs = {
       this.skipReason = `the NFS server did not come up: ${err.message}`;
       await docker(['rm', '-f', this.name]);
     }
+    if (!this.skipReason) await this.probeMount();
     return !this.skipReason;
+  },
+
+  // One mount and unmount before any test relies on it. A host whose mount
+  // needs a helper it does not have (util-linux mount without nfs-common, as
+  // on a bare CI runner) gets the NFS tests skipped with that reason; any
+  // other mount failure still fails the tests that need the mount. Docker
+  // Desktop's VM mounts NFS through busybox, without a helper, so the probe
+  // is a real mount rather than a look for mount.nfs.
+  async probeMount() {
+    const probe = `/mnt/${named('nfs-probe')}`;
+    try {
+      await this.hostExec(`modprobe nfs 2>/dev/null; mkdir -p ${probe} && ` +
+        `mount -t nfs -o vers=3,proto=tcp,nolock ${this.ip}:/export ${probe} && umount ${probe}; ` +
+        `r=$?; rmdir ${probe} 2>/dev/null; exit $r`);
+    } catch (err) {
+      if (/helper program|unknown filesystem type/i.test(err.message)) {
+        this.skipReason = 'the docker host cannot mount NFS (no mount.nfs; install nfs-common on it)';
+        await docker(['rm', '-f', this.name]);
+      }
+    }
   },
 
   // Runs a command in the docker host's own namespaces (mount, UTS, IPC, net)

@@ -76,11 +76,12 @@ jobs:
 
   # Characterization and regression tests against the real image, on a private
   # docker network with an SFTP server and a root-squashed NFS export. The
-  # suite has no npm dependencies (Node built-ins and the docker CLI only), so
-  # nothing is installed. It needs a privileged docker: the NFS server is a
-  # kernel thread, and its client mount is made in the host's own mount
-  # namespace, as on a real deployment. Where the host cannot provide that,
-  # the NFS tests are skipped and say so.
+  # suite has no npm dependencies (Node built-ins and the docker CLI only). It
+  # needs a privileged docker: the NFS server is a kernel thread, and its
+  # client mount is made in the host's own mount namespace, as on a real
+  # deployment. That mount needs the host's NFS client tools, which the
+  # runner image lacks, so they are installed first. Where the host cannot
+  # provide any of this, the NFS tests are skipped and say so.
   integration:
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -92,6 +93,10 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
+
+      # mount.nfs, for the NFS export the tests mount on the runner itself.
+      - name: NFS client tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq nfs-common
 
       - name: Integration tests
         run: node test/integration/run.js
