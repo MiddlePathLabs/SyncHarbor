@@ -212,3 +212,24 @@ test('the clean log keeps the lines the app writes itself', () => {
   assert.doesNotMatch(cleaned, /unrelated lftp chatter/);
   assert.doesNotMatch(cleaned, /45% done/);
 });
+
+// lftp's "To be removed" count reads as a threat when --delete is off; the run
+// log follows it with what actually happened.
+test('a "To be removed" line without --delete is explained as kept', () => {
+  const { explainMirrorRemovalLine } = require('../../lib/logs.js');
+  const line = 'To be removed: 0 directories, 22 files, 0 symlinks';
+  assert.equal(
+    explainMirrorRemovalLine(line, { direction: 'pull' }),
+    '[Info] Nothing was deleted. 0 directories, 22 files, 0 symlinks are in the local folder but no longer on the remote; they were kept because "Delete target files" is off for this job.'
+  );
+  assert.match(explainMirrorRemovalLine(line, { direction: 'push' }), /in the remote destination but no longer in the local source/);
+  assert.match(explainMirrorRemovalLine(line, { direction: 'pull', dryRun: true }), /^\[Info\] Dry run: .*Nothing was changed\.$/);
+  assert.match(explainMirrorRemovalLine(line, { direction: 'pull', deleteEnabled: true }), /listed for removal/);
+});
+
+test('other mirror lines and an all-zero count get no explanation', () => {
+  const { explainMirrorRemovalLine } = require('../../lib/logs.js');
+  assert.equal(explainMirrorRemovalLine('To be removed: 0 directories, 0 files, 0 symlinks', { direction: 'pull' }), null);
+  assert.equal(explainMirrorRemovalLine('Removed: 0 directories, 3 files, 0 symlinks', { direction: 'pull' }), null);
+  assert.equal(explainMirrorRemovalLine('New: 4 files, 0 symlinks', { direction: 'pull' }), null);
+});

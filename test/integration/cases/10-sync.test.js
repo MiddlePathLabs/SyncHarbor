@@ -95,6 +95,13 @@ describe('pull', () => {
     assert.deepEqual(await app.files('/local-pull'), ['600 0:0 /local-pull/A/untouched.bin']);
     assert.doesNotMatch(result.log, /\[Permissions\]/);
 
+    // The run log ends with what a real run would have done, in words, and
+    // the job list gets its one-line form.
+    assert.match(result.log, /\[DryRun\] Dry run: nothing was transferred, created or deleted\./);
+    assert.match(result.log, /\[DryRun\] Would download [1-9]\d* files?/);
+    assert.match(result.log, /\[DryRun\] Would keep 1 local file that is not on the remote/);
+    assert.match(result.lastCompleted.detail || '', /^Dry run: would download [1-9]/);
+
     // The remote folder is exactly as it was, dotfiles included, and no _lftp
     // sibling was ever created.
     assert.equal(seen, 0, 'a poll saw /downloads/A_lftp during the dry run');
