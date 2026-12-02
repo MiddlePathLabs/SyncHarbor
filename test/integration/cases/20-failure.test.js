@@ -320,9 +320,15 @@ describe('failures and interruptions', () => {
     const queued = await app.request('POST', `/api/sync/start/${JOB}`);
     assert.equal(queued.status, 200, `expected a queued start, got ${queued.status} ${queued.text}`);
     assert.match(queued.json.message, /queued/);
-    assert.equal((await app.jobStatus(JOB)).status, 'queued');
-    assert.match(await app.log('pull'),
-      /\[Queue\] Pull sync of job p1-pull is waiting: the previous pull sync of job p1-pull is still finishing/);
+    // The reply comes before the run is queued: the start runs on the next
+    // tick and checks the job's storage first. Under load (a CI runner) the
+    // record still reads `cleaning up` for a moment, so wait for the queue.
+    await h.until(async () => (await app.jobStatus(JOB)).status === 'queued',
+      { timeoutMs: 5000, intervalMs: 50, label: 'the second pull to be queued' });
+    await h.until(async () =>
+      /\[Queue\] Pull sync of job p1-pull is waiting: the previous pull sync of job p1-pull is still finishing/
+        .test(await app.log('pull')),
+    { timeoutMs: 5000, intervalMs: 50, label: 'the queue line in the pull log' });
 
     // Its turn comes once the cleanup has exited: the queued pull runs, and
     // the excluded files of both runs came back either way.
