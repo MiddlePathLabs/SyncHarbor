@@ -3283,7 +3283,7 @@ process.on('SIGTERM', () => {
 // Start Server
 server.listen(PORT, () => {
   console.log(`=============================================`);
-  console.log(`LFTP Transfer Manager GUI running on port ${PORT}`);
+  console.log(`SyncHarbor running on port ${PORT}`);
   console.log(`Config Directory: ${CONFIG_DIR}`);
   console.log(`=============================================`);
 });
