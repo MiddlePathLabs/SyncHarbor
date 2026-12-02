@@ -36,5 +36,6 @@
   <Config Name="PUID" Target="PUID" Default="99" Mode="" Description="User ID the transfers write as. Set it to the numeric owner of the job folders on the NAS; 99 is Unraid's nobody." Type="Variable" Display="always" Required="true" Mask="false">99</Config>
   <Config Name="PGID" Target="PGID" Default="100" Mode="" Description="Group ID, as above. 100 is Unraid's users." Type="Variable" Display="always" Required="true" Mask="false">100</Config>
   <Config Name="UMASK" Target="UMASK" Default="002" Mode="" Description="002 creates files 664 and folders 775, so the rest of the share can read them." Type="Variable" Display="always" Required="false" Mask="false">002</Config>
+  <Config Name="Mount sentinel" Target="LOCAL_PULL_SENTINEL" Default="" Mode="" Description="A file that exists only on the share, for example .nfs-ready. A pull is blocked while it is missing from /local-pull, so a share that is not mounted is never filled from the array underneath. Leave empty for no check." Type="Variable" Display="always" Required="false" Mask="false"/>
   <Config Name="Timezone" Target="TZ" Default="" Mode="" Description="Time zone for the log timestamps and the schedules, for example Europe/Berlin." Type="Variable" Display="advanced" Required="false" Mask="false"/>
 </Container>

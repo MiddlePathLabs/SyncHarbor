@@ -109,6 +109,7 @@ For NFS-backed folders, read [Unraid and NFS storage](docs/UNRAID_NFS.md) before
 | `TRUST_PROXY` | `loopback, linklocal, uniquelocal` | Which reverse proxies may set `X-Forwarded-For` and `X-Forwarded-Proto`. See [Reverse proxy](#reverse-proxy). |
 | `ALLOWED_HOSTS` | *(empty)* | Without a password, the web UI only answers to IP addresses, `localhost`, single-label names (`tower`) and `.local`, `.lan`, `.home.arpa` or `.internal` names, which keeps a DNS rebinding page out. List any other names you open it by, comma-separated; `.example.com` allows every name under it. |
 | `ALLOW_REMOTE_WITHOUT_AUTH` | `false` | `true` lets the web UI open from outside the local network without a password. Only for setups where something in front of it already handles sign-in. |
+| `LOCAL_PULL_SENTINEL` / `LOCAL_PUSH_SENTINEL` | *(not set)* | A file that must exist under `/local-pull` (or `/local-push`) before a run, for example `.nfs-ready`, so a network share that isn't mounted blocks the run instead of filling the disk underneath. Written into `allowedLocalRoots` in `config.json` at every start. Not set leaves `config.json` alone; set but empty clears the sentinel. See [docs/UNRAID_NFS.md](docs/UNRAID_NFS.md). |
 | `SYNC_MAX_RUNTIME_MINUTES` | `240` | A push or pull still running after this many minutes is stopped, and flagged as wedged if it can't be. Set it well above your longest normal sync. `0` turns the limit off. See [Stuck syncs](#stuck-syncs). |
 
 ## Setting it up

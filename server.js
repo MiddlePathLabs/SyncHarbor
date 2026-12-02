@@ -48,6 +48,7 @@ const {
   validateJobLocalPaths,
   validateLocalPathLexically,
   applyLocalPathPolicy,
+  applySentinelEnv,
   localFolderForJob,
   checkLocalPathFilesystemType
 } = require('./lib/local-paths');
@@ -180,6 +181,33 @@ const configStore = createConfigStore({
   defaults: defaultConfig,
   initialConfig: migratedConfig
 });
+
+// The mount sentinels the environment sets (LOCAL_PULL_SENTINEL,
+// LOCAL_PUSH_SENTINEL) go into the stored roots before anything checks a
+// path, so the first boot-time storage check already uses them. A bad value
+// stops the app here, with the reason, rather than leaving a share unguarded.
+{
+  let sentinelEnv;
+  try {
+    sentinelEnv = applySentinelEnv(configStore.getConfig().allowedLocalRoots);
+  } catch (err) {
+    console.error(`[Storage] ${err.message}`);
+    process.exit(1);
+  }
+  for (const { name, root } of sentinelEnv.missing) {
+    console.warn(`[Storage] ${name} is set, but ${root} is not one of the allowed local roots in config.json, so it guards nothing.`);
+  }
+  if (sentinelEnv.changed) {
+    const draft = structuredClone(configStore.getConfig());
+    draft.allowedLocalRoots = sentinelEnv.roots;
+    configStore.saveConfig(draft);
+  }
+  for (const { name, root, sentinel } of sentinelEnv.applied) {
+    console.log(sentinel
+      ? `[Storage] ${root} is guarded by the sentinel ${sentinel} (${name}).`
+      : `[Storage] ${root} has no sentinel (${name} is empty).`);
+  }
+}
 
 // Old config files can already contain job folders outside the new default
 // roots. Keep their settings for repair, but disable their triggers before

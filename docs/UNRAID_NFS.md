@@ -41,7 +41,16 @@ Map `/config` to local storage such as Unraid's appdata share or a local directo
 
 The app checks the sentinel file before each run. Create it on the export after confirming the share is mounted. Keep the sentinel exclusive to that export so the check catches a fallback to the host disk.
 
-To set a sentinel, stop the container and edit `allowedLocalRoots` in `/config/config.json`. The running app caches its config. Keep both default roots if you use both container paths.
+The simplest way to set a sentinel is the container environment, so it lives in your compose file or template and comes back with a fresh `/config`:
+
+```yaml
+    environment:
+      - LOCAL_PULL_SENTINEL=.nfs-ready
+```
+
+`LOCAL_PULL_SENTINEL` guards `/local-pull` and `LOCAL_PUSH_SENTINEL` guards `/local-push`. The app writes the value into `allowedLocalRoots` at every start, so the environment wins over a hand edit. A variable that is not set leaves `config.json` as it is; one set to an empty value clears that root's sentinel. A value that is absolute or leaves its root stops the app at startup with the reason in the container log.
+
+Without the environment, stop the container and edit `allowedLocalRoots` in `/config/config.json`. The running app caches its config. Keep both default roots if you use both container paths.
 
 ```json
 "allowedLocalRoots": [
@@ -76,7 +85,7 @@ One share feeds several jobs: job A pulls into `/local-pull/A`, job B into `/loc
 - **`/config` on local storage**, never on the share: it holds the settings, the SSH keys, the history and each job's own log.
 - **`PUID`/`PGID` set to the export's numeric owner** and **`UMASK=002`**, so files are written with the right owner and mode from the start and no `chown` travels over NFS. Unraid's defaults (`99:100`) write as `nobody:users`; use them only if that is what owns the folders.
 - **An optional `tmpfs` at `/tmp/lftp`**, so ssh's runtime copies of the key and `known_hosts` stay in memory instead of the container's filesystem.
-- **The mount sentinel and the allowed roots**, which are settings rather than environment variables: `allowedLocalRoots` in `/config/config.json`, as shown above. The two files only provide the mount and the user; the settings example above is what guards it, with `/local-pull` behind a `.nfs-ready` sentinel that exists only on the export. Give each export its own sentinel name, so a fallback to the host disk cannot satisfy it.
+- **The mount sentinel**, set with `LOCAL_PULL_SENTINEL=.nfs-ready`: `/local-pull` is behind a `.nfs-ready` file that exists only on the export, so a run finds it missing when the share is not mounted. Give each export its own sentinel name, so a fallback to the host disk cannot satisfy it.
 
 What backs each of those:
 

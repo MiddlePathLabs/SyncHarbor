@@ -13,7 +13,8 @@ const {
   resolveExplorerPath,
   checkLocalPathReadiness,
   checkLocalPathFilesystemType,
-  applyLocalPathPolicy
+  applyLocalPathPolicy,
+  applySentinelEnv
 } = require('../../lib/local-paths.js');
 
 function tempDir() {
@@ -393,4 +394,55 @@ test('local path readiness allows a writable job folder under a root the app can
   const result = await checkLocalPathReadiness(resolved, { fsPromises });
 
   assert.equal(result.ready, true);
+});
+
+// Roots as normalizeAllowedLocalRoots stores them on this platform.
+const r = (value) => path.resolve(value);
+const DEFAULT_ROOTS = [
+  { path: r('/local-pull'), sentinel: null },
+  { path: r('/local-push'), sentinel: null }
+];
+
+test('the sentinel environment leaves the roots alone when it is not set', () => {
+  const stored = [{ path: r('/local-pull'), sentinel: '.from-file' }, { path: r('/local-push'), sentinel: null }];
+  const result = applySentinelEnv(stored, {});
+  assert.equal(result.changed, false);
+  assert.deepEqual(result.roots, stored);
+});
+
+test('LOCAL_PULL_SENTINEL sets the sentinel of /local-pull only', () => {
+  const result = applySentinelEnv(DEFAULT_ROOTS, { LOCAL_PULL_SENTINEL: ' .nfs-ready ' });
+  assert.equal(result.changed, true);
+  assert.deepEqual(result.roots, [
+    { path: r('/local-pull'), sentinel: '.nfs-ready' },
+    { path: r('/local-push'), sentinel: null }
+  ]);
+});
+
+test('an empty sentinel variable clears a sentinel set in the file', () => {
+  const stored = [{ path: r('/local-pull'), sentinel: '.nfs-ready' }, { path: r('/local-push'), sentinel: '.push-ready' }];
+  const result = applySentinelEnv(stored, { LOCAL_PUSH_SENTINEL: '' });
+  assert.equal(result.changed, true);
+  assert.deepEqual(result.roots, [
+    { path: r('/local-pull'), sentinel: '.nfs-ready' },
+    { path: r('/local-push'), sentinel: null }
+  ]);
+});
+
+test('a sentinel variable that already matches the file changes nothing', () => {
+  const stored = [{ path: r('/local-pull'), sentinel: '.nfs-ready' }, { path: r('/local-push'), sentinel: null }];
+  assert.equal(applySentinelEnv(stored, { LOCAL_PULL_SENTINEL: '.nfs-ready' }).changed, false);
+});
+
+test('a sentinel variable for a root that is not configured is reported, not added', () => {
+  const stored = [{ path: r('/local-push'), sentinel: null }];
+  const result = applySentinelEnv(stored, { LOCAL_PULL_SENTINEL: '.nfs-ready' });
+  assert.equal(result.changed, false);
+  assert.deepEqual(result.roots, stored);
+  assert.deepEqual(result.missing, [{ name: 'LOCAL_PULL_SENTINEL', root: '/local-pull' }]);
+});
+
+test('a sentinel variable that is absolute or leaves its root is refused', () => {
+  assert.throws(() => applySentinelEnv(DEFAULT_ROOTS, { LOCAL_PULL_SENTINEL: '/etc/hostname' }), /LOCAL_PULL_SENTINEL: .*relative path/);
+  assert.throws(() => applySentinelEnv(DEFAULT_ROOTS, { LOCAL_PULL_SENTINEL: '../outside' }), /LOCAL_PULL_SENTINEL: .*inside that root/);
 });

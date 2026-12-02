@@ -12,6 +12,7 @@
 #
 #   mkdir -p /mnt/nas/downloads/A /mnt/nas/downloads/B
 #   chown 1000:1000 /mnt/nas/downloads/A /mnt/nas/downloads/B   # your export's owner
+#   touch /mnt/nas/downloads/.nfs-ready                         # the mount sentinel
 #
 # and make sure the share is mounted before Docker starts, or the app will see
 # an empty mount point (docs/UNRAID_NFS.md, "Mount the share before the
@@ -36,6 +37,10 @@ services:
       # 002 leaves files 664 and folders 775: group-writable, which is what a
       # share that other users or services read expects.
       - UMASK=002
+      # A file that exists only on the export. A run that cannot find it
+      # under /local-pull is blocked, so a share that failed to mount is never
+      # filled from the host disk underneath.
+      - LOCAL_PULL_SENTINEL=.nfs-ready
     ports:
       - "9342:9342"
     volumes:
