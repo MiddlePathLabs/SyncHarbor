@@ -2402,6 +2402,14 @@ function renderExplorerJobSelect() {
   updateExplorerBaseLabels();
 }
 
+// Where the remote pane opens: the job's remote folder. Remote paths are
+// absolute on the server, unlike the local pane's, so opening at "/" would
+// list the server's root, outside the job, and ask for confirmation first.
+function explorerRemoteStart() {
+  const job = explorerJob();
+  return (job && jobFolders(job).remote) || '/';
+}
+
 function updateExplorerBaseLabels() {
   const job = explorerJob();
   const folders = jobFolders(job);
@@ -2420,7 +2428,7 @@ function toggleExplorerDrawer(open) {
 
     renderExplorerJobSelect();
     currentLocalPath = '/';
-    currentRemotePath = '/';
+    currentRemotePath = explorerRemoteStart();
 
     localSortColumn = 'name'; localSortDir = 'asc'; localFilterText = '';
     remoteSortColumn = 'name'; remoteSortDir = 'asc'; remoteFilterText = '';
@@ -2453,7 +2461,7 @@ if (explorerJobSelect) {
   explorerJobSelect.addEventListener('change', () => {
     explorerJobId = explorerJobSelect.value;
     currentLocalPath = '/';
-    currentRemotePath = '/';
+    currentRemotePath = explorerRemoteStart();
     updateExplorerBaseLabels();
     loadLocalExplorer();
     loadRemoteExplorer();
@@ -2841,9 +2849,10 @@ function renderBreadcrumbs(containerId, currentPath, onClickCallback) {
   let html = `<span class="breadcrumb-item" data-path="/">/</span>`;
 
   let accumulatedPath = '';
-  parts.forEach((part) => {
+  parts.forEach((part, i) => {
     accumulatedPath += '/' + part;
-    html += `<span class="breadcrumb-separator">/</span><span class="breadcrumb-item" data-path="${escapeHtml(accumulatedPath)}">${escapeHtml(part)}</span>`;
+    // The root crumb is itself "/", so the first folder needs no separator.
+    html += `${i ? '<span class="breadcrumb-separator">/</span>' : ''}<span class="breadcrumb-item" data-path="${escapeHtml(accumulatedPath)}">${escapeHtml(part)}</span>`;
   });
 
   container.innerHTML = html;
