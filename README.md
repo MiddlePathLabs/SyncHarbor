@@ -1,7 +1,7 @@
 # SyncHarbor
 
-[![Docker Image Version](https://img.shields.io/docker/v/middlepathlabs/syncharbor/latest?style=flat-square&cacheSeconds=86400&v=3)](https://hub.docker.com/r/middlepathlabs/syncharbor)
-[![Docker Pulls](https://img.shields.io/docker/pulls/middlepathlabs/syncharbor?style=flat-square&cacheSeconds=86400&v=2)](https://hub.docker.com/r/middlepathlabs/syncharbor)
+[![Release](https://img.shields.io/github/v/release/MiddlePathLabs/SyncHarbor?style=flat-square&cacheSeconds=86400)](https://github.com/MiddlePathLabs/SyncHarbor/releases)
+[![Container image](https://img.shields.io/badge/image-ghcr.io-blue?style=flat-square&logo=github)](https://github.com/MiddlePathLabs/SyncHarbor/pkgs/container/syncharbor)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue?style=flat-square)](LICENSE)
 
 SyncHarbor moves files between an SFTP server and your NAS with `lftp`'s segmented, parallel transfers. Each transfer is a **job**: one folder pair on one connection, downloading or uploading, on its own cron schedule or the moment a file lands. One container runs as many jobs as you like, with or without a browser open, and a web UI shows their status, live progress, logs and a two-pane file explorer.
@@ -53,7 +53,7 @@ SyncHarbor moves files between an SFTP server and your NAS with `lftp`'s segment
    ```bash
    docker compose up -d
    ```
-   This pulls `middlepathlabs/syncharbor:latest` from Docker Hub, built for `linux/amd64` and `linux/arm64`.
+   This pulls `ghcr.io/middlepathlabs/syncharbor:latest` from the [GitHub Container Registry](https://github.com/MiddlePathLabs/SyncHarbor/pkgs/container/syncharbor), built for `linux/amd64` and `linux/arm64`.
 3. Open `http://<host>:9342` from your local network. Until a password is set, the web UI only opens from the local network (see [Sign-in](#sign-in)), so set one first under **Settings → Web security and authentication**.
 4. Set up a connection and add a job (see [Setting it up](#setting-it-up)). Run it once with **Dry run mode** on, then for real.
 
@@ -69,7 +69,7 @@ docker run -d \
   -v /path/to/local/upload:/local-push \
   -v /path/to/local/download:/local-pull \
   --restart unless-stopped \
-  middlepathlabs/syncharbor:latest
+  ghcr.io/middlepathlabs/syncharbor:latest
 ```
 
 The image has a Docker health check, so Unraid, Portainer, Dockge and `docker ps` show the container as healthy while the web UI answers and no sync is stuck (see [Stuck syncs](#stuck-syncs)).
@@ -82,7 +82,7 @@ The image has a Docker health check, so Unraid, Portainer, Dockge and `docker ps
 
 ```bash
 git clone https://github.com/MiddlePathLabs/SyncHarbor.git && cd SyncHarbor
-docker build -t middlepathlabs/syncharbor:latest .
+docker build -t ghcr.io/middlepathlabs/syncharbor:latest .
 docker compose up -d
 ```
 

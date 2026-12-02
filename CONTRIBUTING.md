@@ -40,6 +40,6 @@ Every child process is started with `spawn()` and an argument array, never throu
 - Write settings, messages and docs in plain words for someone who isn't a developer.
 - When a setting is added or changed, update the README.
 - Add a line to `CHANGELOG.md` under **Unreleased**.
-- A release bumps the version in `package.json` and the `app-version` badge in `public/index.html` together (CI checks they match), moves the changelog's Unreleased notes under the new version, and then pushes the `vX.Y.Z` tag. The release workflow does the rest: images, GitHub Release, Docker Hub overview, and removing the `X.Y.Z.beta` test image and branch.
+- A release bumps the version in `package.json` and the `app-version` badge in `public/index.html` together (CI checks they match), moves the changelog's Unreleased notes under the new version, and then pushes the `vX.Y.Z` tag. The release workflow does the rest: the images on `ghcr.io`, the GitHub Release, and removing the `X.Y.Z.beta` test image and branch.
 
 By contributing you agree your work is released under the project's license, the GNU General Public License v3.0.

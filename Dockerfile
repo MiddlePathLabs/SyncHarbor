@@ -4,7 +4,7 @@ FROM node:24-alpine
 LABEL net.unraid.docker.icon="https://raw.githubusercontent.com/MiddlePathLabs/SyncHarbor/main/public/icon.png"
 LABEL net.unraid.docker.webui="http://[IP]:[PORT]"
 
-# Set by the release workflow; shown on Docker Hub and by `docker inspect`.
+# Set by the release workflow; shown on the package page and by `docker inspect`.
 ARG VERSION=dev
 ARG REVISION=unknown
 LABEL org.opencontainers.image.title="SyncHarbor" \

@@ -1,11 +1,11 @@
 name: Release
 
-# Builds and publishes the SyncHarbor Docker image
-# (github.com/MiddlePathLabs/SyncHarbor):
+# Builds and publishes the SyncHarbor container image to the GitHub
+# Container Registry (ghcr.io), next to the source at
+# github.com/MiddlePathLabs/SyncHarbor:
 #
 #   tag v1.2.3          -> the IMAGE below at 1.2.3 and :latest, a GitHub
-#                          Release with the CHANGELOG notes, the Docker Hub
-#                          overview updated from docs/dockerhub.md, and the
+#                          Release with the CHANGELOG notes, and the
 #                          1.2.3.beta test image and branch deleted. This is
 #                          the release.
 #   push to main        -> :main image only
@@ -17,7 +17,11 @@ name: Release
 # line) gets its own image tag but never moves :latest backwards.
 #
 # Every image is smoke-tested (it must start and answer its health endpoint)
-# before anything is pushed.
+# before anything is pushed. The run's own GITHUB_TOKEN signs in to ghcr.io,
+# so no registry secret is needed. The image's org.opencontainers.image.source
+# label links the package to this repository, whose README the package page
+# shows. A new package starts private: make it public once, under the
+# package's settings, so `docker pull` works without signing in.
 on:
   push:
     tags: ['v*']
@@ -32,13 +36,14 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  IMAGE: middlepathlabs/syncharbor
+  IMAGE: ghcr.io/middlepathlabs/syncharbor
 
 jobs:
   release:
     runs-on: ubuntu-latest
     permissions:
       contents: write   # create the GitHub Release, delete the X.Y.Z.beta branch
+      packages: write   # push the image to ghcr.io, delete the X.Y.Z.beta image
     steps:
       - name: Checkout Code
         uses: actions/checkout@v7
@@ -122,11 +127,12 @@ jobs:
           done
           docker logs lsm; exit 1
 
-      - name: Log in to Docker Hub
+      - name: Log in to the GitHub Container Registry
         uses: docker/login-action@v4
         with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build and Push Docker Image
         uses: docker/build-push-action@v7
@@ -170,40 +176,28 @@ jobs:
               --notes-file "$notes" --latest="$IS_NEWEST"
           fi
 
-      # The overview is docs/dockerhub.md. This needs DOCKERHUB_TOKEN to have
-      # Read, Write, Delete access; with a narrower token it only warns, since
-      # the image is already published by now.
-      - name: Update the Docker Hub overview
-        if: steps.prep.outputs.is_newest == 'true'
-        continue-on-error: true
-        uses: peter-evans/dockerhub-description@v5
-        with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
-          repository: ${{ env.IMAGE }}
-          readme-filepath: docs/dockerhub.md
-
       # The X.Y.Z.beta test image and branch are done with once X.Y.Z ships.
-      # Left behind, the beta image is what Docker Hub lists as newest.
+      # Left behind, the beta image is what the package page lists as newest.
+      # The image is one package version carrying the tag; deleting that
+      # version removes the beta image and nothing else.
       - name: Delete the beta image and branch
         if: steps.prep.outputs.is_tag == 'true'
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
-          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
-          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+          OWNER: ${{ github.repository_owner }}
           BETA: ${{ steps.prep.outputs.version }}.beta
         run: |
-          jwt="$(jq -n --arg u "$DOCKERHUB_USERNAME" --arg p "$DOCKERHUB_TOKEN" '{username: $u, password: $p}' |
-            curl -fsS -H 'Content-Type: application/json' -d @- https://hub.docker.com/v2/users/login | jq -r .token)"
-          echo "::add-mask::$jwt"
-          code="$(curl -sS -o /dev/null -w '%{http_code}' -X DELETE -H "Authorization: Bearer $jwt" \
-            "https://hub.docker.com/v2/repositories/${IMAGE}/tags/${BETA}/")"
-          case "$code" in
-            2*) echo "Deleted ${IMAGE}:${BETA}" ;;
-            404) echo "No ${IMAGE}:${BETA} image" ;;
-            *) echo "::warning::Couldn't delete ${IMAGE}:${BETA} (HTTP $code); DOCKERHUB_TOKEN needs Read, Write, Delete access" ;;
-          esac
+          package="${IMAGE##*/}"
+          id="$(gh api "users/${OWNER}/packages/container/${package}/versions" --paginate \
+            --jq ".[] | select(.metadata.container.tags | index(\"${BETA}\")) | .id" 2>/dev/null | head -n1)"
+          if [[ -z "$id" ]]; then
+            echo "No ${IMAGE}:${BETA} image"
+          elif gh api -X DELETE "users/${OWNER}/packages/container/${package}/versions/${id}" >/dev/null; then
+            echo "Deleted ${IMAGE}:${BETA}"
+          else
+            echo "::warning::Couldn't delete ${IMAGE}:${BETA}; delete it under the package's settings"
+          fi
           if gh api -X DELETE "repos/${GITHUB_REPOSITORY}/git/refs/heads/${BETA}" >/dev/null 2>&1; then
             echo "Deleted branch ${BETA}"
           else
