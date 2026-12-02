@@ -1231,6 +1231,59 @@ input:checked + .slider:before {
   cursor: pointer;
 }
 
+.job-option {
+  position: relative;
+  align-items: flex-start;
+}
+
+.job-option .toggle-switch {
+  margin-top: 2px;
+}
+
+.job-option-copy {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.job-option-heading {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.btn.job-option-help-button {
+  width: 28px;
+  height: 28px;
+}
+
+.job-option-help-button[aria-expanded="true"] {
+  color: var(--text-main);
+  background: var(--surface-raised);
+}
+
+.job-option-help {
+  position: absolute;
+  inset-inline-start: 56px;
+  inset-block-start: 100%;
+  z-index: 2;
+  width: min(calc(100% - 56px), 23rem);
+  margin: 0;
+  padding: 12px;
+  background: var(--surface-raised);
+  border: 1px solid var(--card-border-strong);
+  border-radius: 6px;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--text-main);
+}
+
+.job-option-help-above {
+  inset-block-start: auto;
+  inset-block-end: 100%;
+}
+
 .drawer-actions {
   margin-top: 24px;
   padding-top: 16px;

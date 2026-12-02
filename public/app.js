@@ -980,6 +980,7 @@ function openJobEditor(jobId) {
 }
 
 function closeJobEditor() {
+  showJobOptionHelp(null);
   ownershipCheckSequence++;
   if (ownershipCheckTimer) clearTimeout(ownershipCheckTimer);
   if (ownershipCheckController) ownershipCheckController.abort();
@@ -989,6 +990,65 @@ function closeJobEditor() {
   editingJobId = null;
   updateBodyScrollLock();
 }
+
+let activeJobOptionHelp = null;
+let jobOptionHelpPinned = false;
+
+function showJobOptionHelp(button) {
+  if (button === activeJobOptionHelp) return;
+  if (activeJobOptionHelp) {
+    activeJobOptionHelp.setAttribute('aria-expanded', 'false');
+    document.getElementById(activeJobOptionHelp.getAttribute('aria-controls')).hidden = true;
+  }
+
+  activeJobOptionHelp = button;
+  jobOptionHelpPinned = false;
+  if (!button) return;
+
+  const panel = document.getElementById(button.getAttribute('aria-controls'));
+  panel.classList.remove('job-option-help-above');
+  panel.hidden = false;
+  button.setAttribute('aria-expanded', 'true');
+  if (panel.getBoundingClientRect().bottom > jobDrawer.getBoundingClientRect().bottom) {
+    panel.classList.add('job-option-help-above');
+  }
+}
+
+jobForm.querySelectorAll('.job-option-help-button').forEach(button => {
+  button.addEventListener('pointerenter', (event) => {
+    if (event.pointerType === 'mouse') showJobOptionHelp(button);
+  });
+  button.closest('.job-option').addEventListener('pointerleave', () => {
+    if (activeJobOptionHelp === button && !jobOptionHelpPinned && !button.matches(':focus-visible')) {
+      showJobOptionHelp(null);
+    }
+  });
+  button.addEventListener('focus', () => {
+    if (button.matches(':focus-visible')) showJobOptionHelp(button);
+  });
+  button.addEventListener('blur', () => {
+    if (activeJobOptionHelp === button) showJobOptionHelp(null);
+  });
+  button.addEventListener('click', () => {
+    if (activeJobOptionHelp === button && jobOptionHelpPinned) {
+      showJobOptionHelp(null);
+    } else {
+      showJobOptionHelp(button);
+      jobOptionHelpPinned = true;
+    }
+  });
+});
+
+document.addEventListener('pointerdown', (event) => {
+  if (activeJobOptionHelp && !activeJobOptionHelp.closest('.job-option').contains(event.target)) {
+    showJobOptionHelp(null);
+  }
+});
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && activeJobOptionHelp) {
+    showJobOptionHelp(null);
+  }
+});
 
 document.getElementById('btn-add-job').addEventListener('click', () => openJobEditor(null));
 document.getElementById('btn-job-close').addEventListener('click', closeJobEditor);

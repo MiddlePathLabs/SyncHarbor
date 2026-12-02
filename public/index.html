@@ -22,7 +22,7 @@
   <script src="/vendor/chart.umd.min.js"></script>
   <script src="/vendor/lucide.min.js"></script>
   <script src="/vendor/qrcode.js"></script>
-  <link rel="stylesheet" href="style.css?v=20">
+  <link rel="stylesheet" href="style.css?v=21">
 </head>
 <body>
   <div class="app-container">
@@ -341,26 +341,53 @@
         <div class="form-section">
           <h4>Behaviour</h4>
         </div>
-        <div class="form-group full-width toggle-group">
+        <div class="form-group full-width toggle-group job-option">
           <label class="toggle-switch">
-            <input type="checkbox" id="job-move">
+            <input type="checkbox" id="job-move" aria-labelledby="job-move-label" aria-describedby="job-move-hint">
             <span class="slider"></span>
           </label>
-          <span class="toggle-label">Move files (delete each file from the source once it has transferred)</span>
+          <div class="job-option-copy">
+            <div class="job-option-heading">
+              <label class="toggle-label" for="job-move" id="job-move-label">Move files</label>
+              <button type="button" class="btn btn-icon-only job-option-help-button" aria-label="Help for Move files" aria-expanded="false" aria-controls="job-move-help" aria-describedby="job-move-help">
+                <i data-lucide="circle-help" aria-hidden="true"></i>
+              </button>
+            </div>
+            <span class="field-hint" id="job-move-hint">Delete source files after they transfer successfully.</span>
+          </div>
+          <p class="job-option-help" id="job-move-help" hidden>On a Download job, this removes the remote copy after transfer. On an Upload job, it removes the local copy.</p>
         </div>
-        <div class="form-group full-width toggle-group">
+        <div class="form-group full-width toggle-group job-option">
           <label class="toggle-switch">
-            <input type="checkbox" id="job-delete">
+            <input type="checkbox" id="job-delete" aria-labelledby="job-delete-label" aria-describedby="job-delete-hint">
             <span class="slider"></span>
           </label>
-          <span class="toggle-label">Delete target files (remove files missing at source, --delete)</span>
+          <div class="job-option-copy">
+            <div class="job-option-heading">
+              <label class="toggle-label" for="job-delete" id="job-delete-label">Delete target files</label>
+              <button type="button" class="btn btn-icon-only job-option-help-button" aria-label="Help for Delete target files" aria-expanded="false" aria-controls="job-delete-help" aria-describedby="job-delete-help">
+                <i data-lucide="circle-help" aria-hidden="true"></i>
+              </button>
+            </div>
+            <span class="field-hint" id="job-delete-hint">Delete destination files that have no matching path at the source.</span>
+          </div>
+          <p class="job-option-help" id="job-delete-help" hidden>On a Download job, a file that exists only in the local destination can be deleted. On an Upload job, a file that exists only in the remote destination can be deleted.</p>
         </div>
-        <div class="form-group full-width toggle-group">
+        <div class="form-group full-width toggle-group job-option">
           <label class="toggle-switch">
-            <input type="checkbox" id="job-dry-run">
+            <input type="checkbox" id="job-dry-run" aria-labelledby="job-dry-run-label" aria-describedby="job-dry-run-hint">
             <span class="slider"></span>
           </label>
-          <span class="toggle-label">Dry run mode (log actions without changing files, --dry-run)</span>
+          <div class="job-option-copy">
+            <div class="job-option-heading">
+              <label class="toggle-label" for="job-dry-run" id="job-dry-run-label">Dry run mode</label>
+              <button type="button" class="btn btn-icon-only job-option-help-button" aria-label="Help for Dry run mode" aria-expanded="false" aria-controls="job-dry-run-help" aria-describedby="job-dry-run-help">
+                <i data-lucide="circle-help" aria-hidden="true"></i>
+              </button>
+            </div>
+            <span class="field-hint" id="job-dry-run-hint">Preview transfers and deletions without changing files.</span>
+          </div>
+          <p class="job-option-help" id="job-dry-run-help" hidden>Run the job with Dry run enabled, then open its log to see which files it would transfer or delete.</p>
         </div>
         <div class="form-group full-width toggle-group">
           <label class="toggle-switch">
@@ -372,19 +399,37 @@
         <div class="form-group full-width">
           <span id="job-fix-ownership-status" class="field-hint" role="status" aria-live="polite">Requires the app to run as root. Ownership changes are skipped on all NFS mounts because root-squash may reject chown.</span>
         </div>
-        <div class="form-group full-width toggle-group">
+        <div class="form-group full-width toggle-group job-option">
           <label class="toggle-switch">
-            <input type="checkbox" id="job-ignore-time">
+            <input type="checkbox" id="job-ignore-time" aria-labelledby="job-ignore-time-label" aria-describedby="job-ignore-time-hint">
             <span class="slider"></span>
           </label>
-          <span class="toggle-label">Ignore modification time (match size and presence only, --ignore-time)</span>
+          <div class="job-option-copy">
+            <div class="job-option-heading">
+              <label class="toggle-label" for="job-ignore-time" id="job-ignore-time-label">Ignore modification time</label>
+              <button type="button" class="btn btn-icon-only job-option-help-button" aria-label="Help for Ignore modification time" aria-expanded="false" aria-controls="job-ignore-time-help" aria-describedby="job-ignore-time-help">
+                <i data-lucide="circle-help" aria-hidden="true"></i>
+              </button>
+            </div>
+            <span class="field-hint" id="job-ignore-time-hint">Transfer missing files and files with a different size. Same-size files are skipped even if their timestamps differ.</span>
+          </div>
+          <p class="job-option-help" id="job-ignore-time-help" hidden>If the local copy is 100 B and the remote copy is 200 B, a Download job updates the local copy. If <strong>Only sync missing files</strong> is also on, it takes precedence and the local copy stays 100 B.</p>
         </div>
-        <div class="form-group full-width toggle-group">
+        <div class="form-group full-width toggle-group job-option">
           <label class="toggle-switch">
-            <input type="checkbox" id="job-only-missing">
+            <input type="checkbox" id="job-only-missing" aria-labelledby="job-only-missing-label" aria-describedby="job-only-missing-hint">
             <span class="slider"></span>
           </label>
-          <span class="toggle-label">Only sync missing files (skip existing files, --only-missing)</span>
+          <div class="job-option-copy">
+            <div class="job-option-heading">
+              <label class="toggle-label" for="job-only-missing" id="job-only-missing-label">Only sync missing files</label>
+              <button type="button" class="btn btn-icon-only job-option-help-button" aria-label="Help for Only sync missing files" aria-expanded="false" aria-controls="job-only-missing-help" aria-describedby="job-only-missing-help">
+                <i data-lucide="circle-help" aria-hidden="true"></i>
+              </button>
+            </div>
+            <span class="field-hint" id="job-only-missing-hint">Skip files that already exist at the same destination path, even if their size or timestamp differs.</span>
+          </div>
+          <p class="job-option-help" id="job-only-missing-help" hidden>If FileA is 100 B locally and 200 B remotely at the same relative path, a Download job keeps the 100 B local copy. With this option off, the size difference would trigger a download.</p>
         </div>
 
         <!-- Throttle -->
@@ -1043,6 +1088,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=22"></script>
+  <script src="app.js?v=23"></script>
 </body>
 </html>
