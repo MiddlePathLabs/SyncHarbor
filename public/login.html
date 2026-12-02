@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sign in - SyncHarbor</title>
+  <link rel="icon" type="image/png" href="/favicon.png">
+  <link rel="manifest" href="/manifest.json">
+  <!-- Self-hosted IBM Plex Sans & JetBrains Mono -->
+  <link rel="stylesheet" href="/vendor/fonts/fonts.css">
+  <script src="/vendor/lucide.min.js"></script>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    /* The sign-in page shares the tokens and controls from style.css */
+    body {
+      background-color: var(--bg-color);
+      color: var(--text-main);
+      margin: 0;
+      min-height: 100vh;
+    }
+    .login-container {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      padding: 24px;
+    }
+    .login-card {
+      width: 100%;
+      max-width: 400px;
+      background: var(--bg-deep);
+      border: 1px solid var(--card-border-strong);
+      border-radius: 16px;
+      padding: 40px 32px 32px;
+      display: flex;
+      flex-direction: column;
+      gap: 32px;
+    }
+    .login-header {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 8px;
+    }
+    svg.login-mark {
+      width: 32px;
+      height: 32px;
+      color: var(--accent);
+      margin-bottom: 8px;
+    }
+    .login-header h2 {
+      font-size: 24px;
+      line-height: 32px;
+      font-weight: 500;
+      letter-spacing: 0;
+      color: var(--text-main);
+      margin: 0;
+    }
+    .login-header p {
+      font-size: 14px;
+      line-height: 20px;
+      color: var(--text-muted);
+      margin: 0;
+    }
+    .login-form {
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+    /* The leading icon sits inside the field. lucide swaps the <i> for an
+       <svg>, so the rule targets the svg. */
+    .input-wrapper {
+      position: relative;
+    }
+    .input-wrapper svg.lucide {
+      position: absolute;
+      left: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+    .input-wrapper input {
+      width: 100%;
+      padding-left: 40px;
+    }
+    .btn-login {
+      width: 100%;
+      height: 40px;
+    }
+    .error-alert {
+      background: rgba(229, 72, 77, 0.1);
+      border: 1px solid rgba(229, 72, 77, 0.3);
+      color: var(--danger-bright);
+      padding: 12px 16px;
+      border-radius: 8px;
+      font-size: 13px;
+      line-height: 20px;
+      display: none;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Autofill styling override to prevent the browser's white background and black text */
+    input:-webkit-autofill,
+    input:-webkit-autofill:hover,
+    input:-webkit-autofill:focus,
+    input:-webkit-autofill:active {
+      -webkit-box-shadow: 0 0 0 30px var(--surface-raised) inset !important;
+      -webkit-text-fill-color: var(--text-main) !important;
+      transition: background-color 5000s ease-in-out 0s;
+    }
+  </style>
+</head>
+<body>
+  <div class="login-container">
+    <div class="login-card">
+      <div class="login-header">
+        <i data-lucide="folder-sync" class="login-mark" aria-hidden="true"></i>
+        <h2>SyncHarbor</h2>
+        <p>Sign in to manage your transfers</p>
+      </div>
+
+      <div class="error-alert" id="error-box">
+        <i data-lucide="alert-circle"></i>
+        <span id="error-text"></span>
+      </div>
+
+      <form id="login-form" class="login-form" method="post">
+        <div class="form-group">
+          <label for="username">Username</label>
+          <div class="input-wrapper">
+            <i data-lucide="user"></i>
+            <input type="text" id="username" required autocomplete="username" placeholder="Enter username">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="password">Password</label>
+          <div class="input-wrapper">
+            <i data-lucide="lock"></i>
+            <input type="password" id="password" required autocomplete="current-password" placeholder="Enter password">
+          </div>
+        </div>
+
+        <div class="form-group" id="mfa-group" style="display: none;">
+          <label for="mfaCode">MFA code</label>
+          <div class="input-wrapper">
+            <i data-lucide="key-round"></i>
+            <input type="text" id="mfaCode" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="one-time-code" placeholder="Enter 6-digit code">
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-login">
+          <span>Sign in</span>
+          <i data-lucide="log-in"></i>
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <script src="/login.js"></script>
+</body>
+</html>

@@ -1,0 +1,21 @@
+tester:testing-password
+other:other-password
+# Accounts whose passwords are full of characters that mean something to a
+# shell or to lftp. 60-quoting.test.js signs in as each of them through the
+# app's own escaping; a password that broke out of its quotes would show up as
+# a /tmp/pwned-* file. Never reuse these passwords anywhere.
+q_semicolon:p;touch /tmp/pwned-semi;
+q_pipe:p|touch /tmp/pwned-pipe
+q_dollar:p$(touch /tmp/pwned-dollar)
+q_backtick:p`touch /tmp/pwned-backtick`
+q_and:p&&touch /tmp/pwned-and
+q_hash:p#touch /tmp/pwned-hash
+q_bang:p!touch /tmp/pwned-bang
+q_glob:p*q?x[abc]
+q_tilde:p~root
+q_var:p$HOME
+q_quote:pa"ss\\word
+q_redir:p>touch
+q_amp:p&touch
+q_space:p w
+q_unicode:pässwörd✓

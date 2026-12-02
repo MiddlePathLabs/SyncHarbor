@@ -1,0 +1,29 @@
+Port 22
+HostKey /etc/ssh/ssh_host_ed25519_key
+HostKey /etc/ssh/ssh_host_rsa_key
+
+PasswordAuthentication yes
+PermitEmptyPasswords no
+KbdInteractiveAuthentication no
+PubkeyAuthentication yes
+PermitRootLogin no
+AllowTcpForwarding no
+X11Forwarding no
+
+Subsystem sftp internal-sftp
+
+# A pull opens nsegment x nfile connections at once (32 by default). sshd's
+# default of 10:30:100 starts dropping connections beyond ten, which would
+# make every parallel transfer fail for reasons that have nothing to do with
+# the app.
+MaxStartups 256
+
+# OpenSSH 9.8 and later count a client that disconnects before authenticating
+# as abuse and briefly refuse its address afterwards. Reading a host key means
+# exactly that: ssh-keyscan connects, takes the key and goes, which is how the
+# app asks what a server presents before it confirms it (4.1). Without this the
+# fixture punishes the app for doing the right thing.
+PerSourcePenalties no
+
+UseDNS no
+LogLevel VERBOSE

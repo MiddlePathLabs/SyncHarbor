@@ -1,0 +1,22 @@
+# The Dockerfile copies only package files, server.js, lib/, public/ and the
+# license files, so this
+# mainly keeps the build context small and local secrets out of it.
+.git
+.github
+.agents
+.claude
+node_modules
+config
+config-local
+local-config
+local-push
+local-pull
+local-share
+bug-testing
+docs
+*.log
+*.md
+# Ships in the image with LICENSE and NOTICE.
+!THIRD_PARTY_NOTICES.md
+docker-compose.local.yaml
+compose.yaml

@@ -1,0 +1,2862 @@
+/* Global reset and styling variables */
+:root {
+  color-scheme: dark;
+
+  /* Ink ramp. One neutral for every surface, text role and hairline. The
+     direction colors and the toned semantic colors are the only hues. */
+  --bg-deep: #07080d;
+  --bg-color: #0b0d14;
+  --card-bg: #11141c;
+  --surface-raised: #1a1e28;
+  --surface-hover: #20242f;
+  --card-border: rgba(238, 240, 245, 0.08);
+  --card-border-strong: rgba(238, 240, 245, 0.16);
+  --text-main: #eef0f5;
+  --text-secondary: #a3a9b8;
+  /* Muted text sits on cards and on raised surfaces alike, so it is lifted
+     until it clears 4.5:1 on both. */
+  --text-muted: #858da1;
+
+  /* Direction colors. Upload is the cyan of the logo folder, download the
+     positive green. Each follows its direction through the badge, the live
+     figure, the progress bar, the log tab and the chart line. */
+  --accent: #58c9dc;
+  --upload: #58c9dc;
+  --download: #4cc38a;
+
+  --success: #4cc38a;
+  --danger: #e5484d;
+  --danger-bright: #f08a8d;
+  --info: #58c9dc;
+  --warning: #d9a441;
+
+  /* Hover steps of the two solid buttons, each still carrying dark text */
+  --primary-fill-hover: #dfe3ea;
+  --danger-fill-hover: #f06165;
+
+  /* One curve and a few durations for everything that moves. Only color,
+     surface, border and opacity transition; never a layout property. */
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --transition: color 150ms var(--ease), background-color 150ms var(--ease), border-color 150ms var(--ease), opacity 150ms var(--ease);
+  --font-main: 'IBM Plex Sans', sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+}
+
+.run-guard-banner {
+  margin: 0 0 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.run-guard-banner[hidden] { display: none; }
+.run-guard-item {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 12px 16px;
+  border-radius: 8px;
+  border: 1px solid rgba(217, 164, 65, 0.4);
+  background: rgba(217, 164, 65, 0.08);
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 20px;
+}
+.run-guard-item.wedged {
+  border-color: rgba(229, 72, 77, 0.5);
+  background: rgba(229, 72, 77, 0.1);
+}
+.run-guard-item .run-guard-text { flex: 1 1 18rem; min-width: 0; overflow-wrap: anywhere; }
+.run-guard-item strong { display: block; margin-bottom: 2px; font-weight: 500; color: var(--text-main); }
+.run-guard-item.wedged strong { color: var(--danger-bright); }
+.run-guard-item .btn { flex: none; }
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  scrollbar-color: rgba(238, 240, 245, 0.16) transparent;
+}
+
+body {
+  font-family: var(--font-main);
+  font-size: 14px;
+  line-height: 1.5;
+  background-color: var(--bg-color);
+  color: var(--text-main);
+  min-height: 100vh;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+body.modal-open {
+  overflow: hidden !important;
+  height: 100vh !important;
+}
+
+/* Icons: one set at one size and one stroke, always in the color of their text.
+   lucide replaces each <i data-lucide> with an <svg class="lucide">. */
+svg.lucide {
+  width: 16px;
+  height: 16px;
+  stroke-width: 1.5;
+  flex-shrink: 0;
+}
+
+/* Keyboard focus is a visible ring, never a glow. */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* App Container: the shell fills the viewport and the footer sits at its end */
+.app-container {
+  max-width: 1600px;
+  margin: 0 auto;
+  padding: 16px 32px 24px;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Account Bar: connection profile + sign out, a quiet utility row above the header */
+.account-bar {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  margin-bottom: 8px;
+}
+
+.account-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: var(--font-main);
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 400;
+  white-space: nowrap;
+  box-sizing: border-box;
+  transition: var(--transition);
+}
+
+.account-pill-icon {
+  color: var(--text-muted);
+}
+
+.profile-select-wrapper.account-pill {
+  padding: 0 4px 0 8px;
+}
+
+#header-profile-selector {
+  background: transparent;
+  border: none;
+  padding: 0 20px 0 4px;
+  height: 100%;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-main);
+}
+
+#header-profile-selector:focus {
+  background-color: transparent;
+}
+
+button.account-pill {
+  cursor: pointer;
+}
+
+button.account-pill:hover {
+  background: var(--surface-raised);
+  color: var(--text-main);
+}
+
+button.account-pill:hover .account-pill-icon {
+  color: var(--text-main);
+}
+
+.account-pill-danger {
+  color: var(--text-muted);
+}
+
+button.account-pill-danger:hover {
+  background: rgba(229, 72, 77, 0.12);
+  color: var(--danger-bright);
+}
+
+button.account-pill-danger:hover .account-pill-icon {
+  color: var(--danger-bright);
+}
+
+/* Header */
+.app-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  min-height: 56px;
+  margin-bottom: 24px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--card-border);
+}
+
+.logo-area {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+/* The product mark, drawn flat: the folder-sync glyph in the accent.
+   Written as svg.logo-mark so it outranks the default icon size. */
+svg.logo-mark {
+  width: 28px;
+  height: 28px;
+  color: var(--accent);
+}
+
+.brand-info {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.brand-meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.logo-area h1 {
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--text-main);
+  white-space: nowrap;
+}
+
+.app-version {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 400;
+  letter-spacing: 0.01em;
+  color: var(--text-muted);
+}
+
+/* Connection state: a plain dot and a word */
+.connection-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 400;
+  letter-spacing: 0.01em;
+  color: var(--text-secondary);
+}
+
+.status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  display: inline-block;
+  background-color: var(--text-muted);
+}
+
+.status-dot.green { background-color: var(--download); }
+.status-dot.red { background-color: var(--danger); }
+
+.header-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* The four header buttons are navigation, so they sit quiet until hovered */
+.control-buttons-group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.control-buttons-group .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  gap: 8px;
+  white-space: nowrap;
+  height: 36px;
+  padding: 0 12px;
+  background: transparent;
+  border-color: transparent;
+  color: var(--text-secondary);
+}
+
+.control-buttons-group .btn:hover {
+  background: var(--surface-raised);
+  border-color: transparent;
+  color: var(--text-main);
+}
+
+.control-buttons-group .btn.active {
+  background: var(--surface-raised);
+  border-color: var(--card-border-strong);
+  color: var(--text-main);
+}
+
+.control-buttons-group .btn span {
+  display: inline-block;
+}
+
+/* Jobs and live transfers share the first row with the speed averages.
+   The speed history spans both columns. */
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(17rem, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 16px;
+  flex-grow: 1;
+}
+
+.dashboard-col {
+  display: contents;
+}
+
+.left-col {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 16px;
+}
+
+/* Cards: a surface step and a hairline, no blur and no shadow */
+.dashboard-card {
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: 12px;
+  padding: 24px;
+  min-width: 0;
+}
+
+.card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  min-height: 32px;
+  margin-bottom: 16px;
+}
+
+.card-header h3 {
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 500;
+  color: var(--text-main);
+  letter-spacing: 0;
+}
+
+.card-caption {
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--text-muted);
+}
+
+.card-header-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  min-width: 0;
+}
+
+/* Status Card Specifics */
+.status-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.status-header h3 {
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.status-title-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.status-direction {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+/* Signature: the route line between the two ends. A hairline with an
+   arrowhead at rest; while bytes move, a short dash travels along it. */
+.route {
+  position: relative;
+  display: inline-block;
+  width: 40px;
+  height: 1px;
+  background: rgba(238, 240, 245, 0.28);
+}
+
+.route::after {
+  content: '';
+  position: absolute;
+  top: -1px;
+  left: 0;
+  width: 8px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--upload);
+  opacity: 0;
+}
+
+.route-head {
+  position: absolute;
+  right: 0;
+  top: -3px;
+  width: 6px;
+  height: 6px;
+  border: solid rgba(238, 240, 245, 0.28);
+  border-width: 0 1px 1px 0;
+  transform: rotate(-45deg);
+}
+
+.status-card:has(#pull-sync-badge) .route::after { background: var(--download); }
+
+.status-card:has(.pulse-badge.syncing) .route::after {
+  opacity: 1;
+  animation: route-dash 1.2s linear infinite;
+}
+
+@keyframes route-dash {
+  from { transform: translateX(-8px); }
+  to { transform: translateX(40px); }
+}
+
+/* Sync state. The class name is set by app.js for each workflow. */
+.pulse-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  padding: 0;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 400;
+  letter-spacing: 0.01em;
+  color: var(--text-muted);
+}
+
+.pulse-badge::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--text-muted);
+}
+
+.pulse-badge.syncing { color: var(--text-secondary); }
+#push-sync-badge.syncing::before { background: var(--upload); }
+#pull-sync-badge.syncing::before { background: var(--download); }
+
+.pulse-badge.paused { color: var(--warning); }
+.pulse-badge.paused::before { background: var(--warning); }
+
+/* Inside a status card the controls keep their place: the live readout
+   appears under them and the status line sits at the bottom. The card is a
+   column, so when one card grows during a sync the other stretches with its
+   status line still on the last line. */
+.status-body {
+  display: flex;
+  flex-direction: column;
+  flex-grow: 1;
+}
+
+.status-sub {
+  order: 3;
+  margin-top: auto;
+  padding-top: 12px;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--text-muted);
+}
+
+/* A quieter second line inside a status, set by app.js */
+.status-note {
+  display: inline-block;
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 16px;
+  opacity: 0.75;
+}
+
+/* Live Speed Container. Toggled by JS between none and flex. */
+.live-speed-container {
+  order: 2;
+  display: none;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin-top: 16px;
+}
+
+.live-pulse-dot {
+  display: none;
+}
+
+.live-speed-label {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.live-speed-value {
+  font-family: var(--font-mono);
+  font-size: 28px;
+  line-height: 32px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--upload);
+}
+
+#pull-live-speed-container .live-speed-value { color: var(--download); }
+
+/* Control Actions */
+.control-actions {
+  order: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.control-actions > .btn {
+  height: 40px;
+}
+
+/* Force the primary Start button onto its own row whenever wrapping
+   happens, so Pause/Abort always wrap together as a pair. Without this,
+   "Start Upload" vs "Start Download" have different intrinsic widths and
+   the plain flex-wrap algorithm breaks the two rows at different points
+   depending on which text is shorter, making the two cards' button
+   layouts inconsistent with each other at the same viewport width. */
+.control-actions > .btn:first-child {
+  flex-basis: 100%;
+}
+
+/* In a card wide enough for all three, they share one row. The query
+   measures the card, not the viewport, so both cards always agree. */
+.status-card {
+  display: flex;
+  flex-direction: column;
+  container-type: inline-size;
+  /* Same min-width: auto shrink-resistance as .dashboard-col/.metric-card,
+     one grid level deeper - without this the card refuses to shrink below
+     its content's intrinsic width and overflows past .left-col into
+     .right-col's space. */
+  min-width: 0;
+}
+
+@container (min-width: 24rem) {
+  .control-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+}
+
+/* Metrics Grid: two compact averages stacked beside the Jobs column */
+.metrics-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  min-width: 0;
+}
+
+.metric-card {
+  padding: 16px 24px;
+  display: flex;
+  align-items: center;
+  /* Same min-width: auto shrink-resistance as .dashboard-col, one grid level
+     deeper - without this the card refuses to shrink below its content's
+     intrinsic width and overflows past .metrics-grid's track. */
+  min-width: 0;
+}
+
+/* Label on its own line, then the figure with its second unit beside it */
+.metric-content {
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: start;
+  align-items: baseline;
+  gap: 4px 12px;
+  min-width: 0;
+}
+
+/* The short line before each label matches the swatch in the chart legend,
+   so the figure reads as the same series. */
+.metric-label {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-muted);
+  font-weight: 400;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.metric-label::before {
+  content: '';
+  flex-shrink: 0;
+  width: 12px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--upload);
+}
+
+.metric-card:nth-child(2) .metric-label::before { background: var(--download); }
+
+.metric-value {
+  font-family: var(--font-mono);
+  font-size: 28px;
+  line-height: 32px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-main);
+  white-space: nowrap;
+}
+
+.metric-sub {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+/* Speed Chart Card */
+.chart-card {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  /* The card takes whatever height is left under the first row, which keeps
+     the page exactly one viewport tall. This ceiling stops it from growing
+     without limit on very tall screens: about 560px of chart plus its
+     header and padding. */
+  max-height: 672px;
+}
+
+.chart-wrapper {
+  position: relative;
+  flex-grow: 1;
+  min-height: 320px;
+  width: 100%;
+}
+
+/* The canvas is taken out of flow so its own height never becomes the
+   wrapper's minimum. Otherwise the chart grows when the window grows but
+   can never shrink back. Chart.js sizes the canvas from the wrapper. */
+.chart-wrapper > canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+/* Shown by app.js until the first sync finishes and records a speed */
+.chart-empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  background: var(--card-bg);
+  border-radius: 4px;
+  text-align: center;
+  pointer-events: none;
+}
+
+.chart-empty[hidden] { display: none; }
+.chart-empty strong { font-size: 14px; line-height: 20px; font-weight: 500; color: var(--text-secondary); }
+.chart-empty span { font-size: 13px; line-height: 20px; color: var(--text-muted); }
+
+.chart-legend-custom {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 8px;
+  border-radius: 6px;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  background: none;
+  border: none;
+  font-family: inherit;
+  transition: var(--transition);
+}
+
+.legend-item:hover {
+  background: var(--surface-raised);
+  color: var(--text-main);
+}
+
+.legend-item.disabled {
+  opacity: 0.4;
+}
+
+.legend-dot {
+  width: 12px;
+  height: 2px;
+  border-radius: 1px;
+}
+
+.legend-dot.upload { background-color: var(--upload); }
+.legend-dot.download { background-color: var(--download); }
+
+.chart-card .card-header .btn-icon-only {
+  margin-left: 8px;
+}
+/* Drawer Panels. A sheet in the deepest surface, a step under the page it
+   covers. What sits on it is a card and what you type in is raised. */
+.drawer-backdrop {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background: rgba(7, 8, 13, 0.6);
+  z-index: 999;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 300ms var(--ease);
+}
+
+.drawer-backdrop.open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.settings-drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  width: 60%;
+  min-width: min(640px, 100vw);
+  max-width: 100%;
+  height: 100vh;
+  background: var(--bg-deep);
+  border-left: 1px solid var(--card-border-strong);
+  z-index: 1000;
+  padding: 24px 32px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  transform: translateX(100%);
+  transition: transform 300ms var(--ease);
+}
+
+.settings-drawer.open {
+  transform: translateX(0);
+}
+
+/* Two file listings side by side need more room than a form, so the
+   explorer sheet is wider than the others. Long release names still wrap,
+   but into two or three lines instead of six. */
+.explorer-drawer {
+  width: min(1360px, 88%);
+}
+
+.settings-drawer::-webkit-scrollbar { width: 8px; }
+.settings-drawer::-webkit-scrollbar-track { background: transparent; }
+.settings-drawer::-webkit-scrollbar-thumb { background: rgba(238, 240, 245, 0.12); border-radius: 4px; }
+
+.drawer-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  border-bottom: 1px solid var(--card-border);
+  padding-bottom: 16px;
+  margin-bottom: 24px;
+  flex-shrink: 0;
+}
+
+.drawer-header .drawer-actions {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.drawer-header .drawer-actions .btn,
+.drawer-header .btn {
+  flex: none;
+  width: auto;
+}
+
+.drawer-title-area,
+.modal-title-area {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.drawer-title-area h3,
+.modal-title-area h3 {
+  margin: 0;
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--text-main);
+}
+
+.drawer-title-area svg,
+.modal-title-area svg {
+  color: var(--text-muted);
+}
+
+/* Settings Form Styles */
+.settings-form {
+  display: flex;
+  flex-direction: column;
+  flex-grow: 1;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.form-section {
+  grid-column: 1 / -1;
+}
+
+/* A section title sits closer to its own fields than to the section above */
+.settings-form h4 {
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  color: var(--text-secondary);
+  border-bottom: 1px solid var(--card-border);
+  padding-bottom: 8px;
+  margin-top: 16px;
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.form-group.full-width {
+  grid-column: 1 / -1;
+}
+
+label {
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+input[type="text"],
+input[type="password"],
+input[type="number"],
+input[type="time"],
+select {
+  height: 40px;
+  background-color: var(--surface-raised);
+  border: 1px solid var(--card-border);
+  border-radius: 8px;
+  padding: 0 12px;
+  font-family: var(--font-main);
+  color: var(--text-main);
+  font-size: 14px;
+  outline: none;
+  transition: var(--transition);
+}
+
+input::placeholder {
+  color: var(--text-muted);
+  opacity: 1;
+}
+
+select option {
+  background-color: var(--bg-deep);
+  color: var(--text-main);
+}
+
+input[type="text"]:focus,
+input[type="password"]:focus,
+input[type="number"]:focus,
+input[type="time"]:focus,
+select:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent);
+}
+
+.field-hint {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-muted);
+}
+
+.field-hint code,
+.env-table code,
+.help-section code {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-main);
+  background: var(--surface-raised);
+  padding: 2px 4px;
+  border-radius: 4px;
+}
+
+/* Settings helpers: the small layouts the form is built from */
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.stack-8 {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.grid-auto {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px;
+}
+
+.field-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.field-row > input {
+  flex-grow: 1;
+  min-width: 0;
+}
+
+.panel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.form-panel {
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: 8px;
+  padding: 16px;
+}
+
+.form-panel-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--text-main);
+}
+
+.form-panel-title > span:first-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.form-panel-title svg {
+  color: var(--text-muted);
+}
+
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.status-badge::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+input.input-mono {
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+
+input.input-code {
+  width: 128px;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 16px;
+  letter-spacing: 0.08em;
+  font-variant-numeric: tabular-nums;
+}
+
+.mfa-setup-row {
+  display: flex;
+  gap: 24px;
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
+
+.mfa-setup-row > .stack-8 {
+  flex-grow: 1;
+  min-width: 200px;
+}
+
+/* The second step of the MFA panel sits under a rule */
+.mfa-verify {
+  padding-top: 16px;
+  border-top: 1px solid var(--card-border);
+}
+
+.mfa-status {
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 500;
+}
+
+.full-width-fields {
+  grid-column: 1 / -1;
+}
+
+#auth-credentials-fields > .toggle-group {
+  margin-top: 16px;
+}
+
+#mfa-qrcode-container {
+  background: #fff;
+  padding: 8px;
+  border-radius: 8px;
+  width: 144px;
+  height: 144px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* The QR code needs a white tile; this success note replaces it */
+.qr-status {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  color: var(--success);
+  font-size: 12px;
+  line-height: 16px;
+  text-align: center;
+  width: 100%;
+}
+
+.qr-status svg.lucide {
+  width: 32px;
+  height: 32px;
+}
+
+.step-title {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--text-main);
+}
+
+/* app.js toggles its display between none and flex */
+#ssh-pubkey-display-wrapper {
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Toggle Switch */
+.toggle-group {
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+}
+
+.toggle-switch {
+  position: relative;
+  display: inline-block;
+  width: 44px;
+  height: 24px;
+  flex-shrink: 0;
+}
+
+.toggle-switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.slider {
+  position: absolute;
+  cursor: pointer;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: var(--surface-raised);
+  transition: background-color 150ms var(--ease), border-color 150ms var(--ease);
+  border-radius: 12px;
+  border: 1px solid var(--card-border-strong);
+}
+
+.slider:before {
+  position: absolute;
+  content: "";
+  height: 16px;
+  width: 16px;
+  left: 3px;
+  top: 3px;
+  background-color: var(--text-secondary);
+  transition: transform 150ms var(--ease), background-color 150ms var(--ease);
+  border-radius: 50%;
+}
+
+input:checked + .slider {
+  background-color: var(--accent);
+  border-color: var(--accent);
+}
+
+input:focus-visible + .slider {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent);
+}
+
+input:checked + .slider:before {
+  background-color: var(--bg-deep);
+  transform: translateX(20px);
+}
+
+.toggle-label {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 400;
+  color: var(--text-main);
+  cursor: pointer;
+}
+
+.drawer-actions {
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid var(--card-border);
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.drawer-actions .btn {
+  flex: 0 0 auto;
+}
+
+/* Buttons. Primary is the off white of the ramp with dark text, secondary
+   is the raised surface with a hairline, danger is red text until hovered. */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 16px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  font-family: var(--font-main);
+  font-size: 14px;
+  line-height: 1;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  text-decoration: none;
+  outline: none;
+  transition: color 150ms var(--ease), background-color 150ms var(--ease), border-color 150ms var(--ease), opacity 150ms var(--ease), transform 150ms var(--ease);
+}
+
+.btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.btn-primary {
+  background: var(--text-main);
+  color: var(--bg-deep);
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: var(--primary-fill-hover);
+}
+
+.btn-primary:disabled {
+  background: var(--surface-raised);
+  border-color: var(--card-border);
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+
+.btn-secondary {
+  background: var(--surface-raised);
+  border: 1px solid var(--card-border);
+  color: var(--text-main);
+}
+
+.btn-secondary:hover:not(:disabled) {
+  background: var(--surface-hover);
+  border-color: var(--card-border-strong);
+}
+
+.btn-secondary:disabled {
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+
+.btn-danger {
+  background: transparent;
+  border: 1px solid var(--card-border);
+  color: var(--danger);
+}
+
+.btn-danger:hover:not(:disabled) {
+  background: rgba(229, 72, 77, 0.12);
+  border-color: rgba(229, 72, 77, 0.4);
+  color: var(--danger-bright);
+}
+
+.btn-danger:disabled {
+  background: transparent;
+  border-color: var(--card-border);
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+
+.btn-icon-only {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--text-muted);
+  border-radius: 8px;
+  flex-shrink: 0;
+}
+
+.btn-icon-only:hover:not(:disabled) {
+  background: var(--surface-raised);
+  color: var(--text-main);
+}
+
+.btn-icon-only.active {
+  background: var(--surface-raised);
+  border-color: var(--card-border-strong);
+  color: var(--text-main);
+}
+
+.btn-xs {
+  height: 28px;
+  padding: 0 8px;
+  gap: 4px;
+  font-size: 12px;
+  border-radius: 6px;
+}
+
+.btn-small {
+  height: 32px;
+  padding: 0 12px;
+  font-size: 13px;
+}
+
+.btn-danger-light {
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--danger);
+}
+
+.btn-danger-light:hover:not(:disabled) {
+  background: rgba(229, 72, 77, 0.12);
+  color: var(--danger-bright);
+}
+
+.btn-danger-light:disabled {
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+
+/* A loading spinner while the app waits, and the short rise of a dialog */
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.spin {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes modal-rise {
+  from {
+    transform: translateY(8px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.checkbox-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 20px;
+  cursor: pointer;
+  color: var(--text-secondary);
+  user-select: none;
+  transition: var(--transition);
+}
+
+.checkbox-label:hover {
+  color: var(--text-main);
+}
+
+input[type="checkbox"] {
+  accent-color: var(--accent);
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
+  flex-shrink: 0;
+  margin: 0;
+}
+
+/* Help Drawer. Its tabs sit under the title, the panes scroll inside. */
+.modal-tabs {
+  display: flex;
+  border-bottom: 1px solid var(--card-border);
+  flex-shrink: 0;
+}
+
+.modal-tab-btn {
+  flex: 1;
+  height: 40px;
+  padding: 0 8px;
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: var(--transition);
+}
+
+.modal-tab-btn:hover {
+  color: var(--text-main);
+}
+
+/* The active tab carries its own underline, from the moment the drawer opens */
+.modal-tab-btn.active {
+  color: var(--text-main);
+  border-bottom-color: var(--accent);
+}
+
+.modal-body {
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  overflow: hidden;
+  flex-grow: 1;
+}
+
+.help-drawer .help-modal-body {
+  padding: 0;
+  overflow-y: auto;
+  gap: 24px;
+  flex-grow: 1;
+}
+
+.modal-tab-content-wrapper {
+  padding: 24px 0;
+  flex-grow: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.help-drawer .modal-tab-content-wrapper {
+  max-height: none;
+  flex-grow: 1;
+}
+
+.help-tab-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.help-section h4 {
+  margin: 0 0 8px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--text-main);
+}
+
+.help-section p,
+.help-section ul,
+.help-section ol {
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--text-secondary);
+  margin: 0;
+}
+
+.help-section ul,
+.help-section ol {
+  padding-left: 20px;
+}
+
+.help-section li {
+  margin-bottom: 4px;
+}
+
+.help-section strong {
+  font-weight: 500;
+  color: var(--text-main);
+}
+
+.help-section pre {
+  background: var(--bg-deep);
+  border: 1px solid var(--card-border);
+  border-radius: 6px;
+  padding: 8px 12px;
+  margin: 8px 0 0;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-main);
+}
+
+.help-callout {
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: 8px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--text-secondary);
+}
+
+.help-callout-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--text-main);
+}
+
+.help-callout ol {
+  padding-left: 20px;
+}
+
+.env-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  line-height: 20px;
+  border: 1px solid var(--card-border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.env-table th,
+.env-table td {
+  padding: 8px 12px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--card-border);
+}
+
+.env-table th {
+  background: var(--surface-raised);
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.env-table td {
+  color: var(--text-secondary);
+}
+
+.env-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.help-drawer-footer {
+  justify-content: space-between;
+}
+/* Logs Drawer: the job chooser under the title, the console as a card that
+   fills the rest. Each job writes its own log (4.3), so the source is one
+   picker rather than a tab per direction. */
+.log-tabs {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 1px solid var(--card-border);
+  flex-shrink: 0;
+  padding: 8px 0;
+}
+
+.log-source-label {
+  color: var(--text-muted);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+}
+
+.logs-drawer .log-source-select {
+  flex: 1;
+  min-width: 0;
+  max-width: 320px;
+}
+
+.logs-drawer .console-wrapper {
+  margin-top: 16px;
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: 8px;
+  padding: 16px;
+  overflow-y: auto;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--text-secondary);
+  flex-grow: 1;
+  min-height: 0;
+}
+
+.logs-drawer .console-wrapper::-webkit-scrollbar { width: 8px; }
+.logs-drawer .console-wrapper::-webkit-scrollbar-thumb { background: rgba(238, 240, 245, 0.12); border-radius: 4px; }
+
+.logs-drawer #console-output {
+  white-space: pre-wrap;
+  word-break: break-all;
+  margin: 0;
+}
+
+.toolbar-divider {
+  width: 1px;
+  height: 20px;
+  margin: 0 4px;
+  background: var(--card-border-strong);
+  flex-shrink: 0;
+}
+
+/* Split Workflow Layout styles */
+.workflow-status-container {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  grid-column: span 8;
+  min-width: 0;
+}
+
+@media (max-width: 1024px) {
+  .workflow-status-container {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Active Queue Styles */
+.active-transfers-container {
+  order: 4;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--card-border);
+}
+
+.active-transfers-container h4 {
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  color: var(--text-secondary);
+  margin-bottom: 8px;
+  margin-top: 0;
+}
+
+.active-transfers-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* The heading carries the bottom margin on its own, so drop it inside the
+   flex header and let the container space things instead. */
+.active-transfers-header h4 {
+  margin-bottom: 8px;
+}
+
+.explorer-transfer-controls {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.active-transfers-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 180px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.active-transfers-list::-webkit-scrollbar { width: 4px; }
+.active-transfers-list::-webkit-scrollbar-track { background: transparent; }
+.active-transfers-list::-webkit-scrollbar-thumb { background: rgba(238, 240, 245, 0.16); border-radius: 2px; }
+
+.active-transfer-item {
+  background: var(--surface-raised);
+  border-radius: 6px;
+  padding: 8px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.active-transfer-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+.active-transfer-name {
+  font-weight: 400;
+  color: var(--text-main);
+  /* Release names are long and the end (group, codec) is what tells them
+     apart, so wrap the whole name instead of cutting it off. */
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.active-transfer-meta > span:last-child {
+  flex-shrink: 0;
+}
+
+.active-transfer-progress-bg {
+  background: rgba(238, 240, 245, 0.08);
+  height: 4px;
+  border-radius: 2px;
+  overflow: hidden;
+  position: relative;
+}
+
+/* app.js sets a scaleX transform on the bar, so only the transform moves */
+.active-transfer-progress-bar {
+  width: 100%;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--upload);
+  transform-origin: left center;
+  transition: transform 300ms var(--ease);
+}
+
+/* Make progress bar green for downloads */
+#pull-active-transfers .active-transfer-progress-bar {
+  background: var(--download);
+}
+
+.active-transfer-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+/* File Explorer Drawer Panel: two panes side by side, each a card */
+.explorer-container {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  flex-grow: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.explorer-pane {
+  display: flex;
+  flex-direction: column;
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: 8px;
+  overflow: hidden;
+  height: 100%;
+  min-width: 0;
+}
+
+.pane-header {
+  padding: 8px 12px 8px 16px;
+  border-bottom: 1px solid var(--card-border);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pane-header h4 {
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--text-main);
+  white-space: nowrap;
+}
+
+.pane-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+}
+
+.explorer-select {
+  height: 32px;
+  background-color: var(--surface-raised);
+  border: 1px solid var(--card-border);
+  color: var(--text-main);
+  font-family: inherit;
+  font-size: 12px;
+  padding: 0 12px;
+  border-radius: 6px;
+  outline: none;
+  cursor: pointer;
+}
+
+.explorer-toolbar {
+  padding: 8px 12px 8px 16px;
+  border-bottom: 1px solid var(--card-border);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.explorer-filter-input {
+  flex: 1;
+  min-width: 8rem;
+  height: 32px;
+  padding: 0 12px;
+  background-color: var(--surface-raised);
+  border: 1px solid var(--card-border);
+  border-radius: 6px;
+  color: var(--text-main);
+  font-family: inherit;
+  font-size: 13px;
+  outline: none;
+  transition: var(--transition);
+}
+
+.explorer-filter-input::placeholder {
+  color: var(--text-muted);
+  opacity: 1;
+}
+
+.explorer-filter-input:focus {
+  border-color: var(--accent);
+}
+
+.explorer-batch-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.explorer-batch-count {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.explorer-checkbox-cell {
+  width: 32px;
+}
+
+.explorer-table th.sortable {
+  cursor: pointer;
+  user-select: none;
+}
+
+/* The sort direction is a lucide chevron set by app.js */
+.sort-icon {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 4px;
+  vertical-align: middle;
+  color: var(--text-muted);
+}
+
+.pane-breadcrumbs {
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--card-border);
+  font-size: 12px;
+  line-height: 16px;
+  font-family: var(--font-mono);
+  color: var(--text-secondary);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+}
+
+.breadcrumb-item {
+  color: var(--text-secondary);
+  cursor: pointer;
+  padding: 0 4px;
+  border-radius: 4px;
+  transition: var(--transition);
+}
+
+.breadcrumb-item:hover {
+  color: var(--text-main);
+  background: var(--surface-raised);
+}
+
+.breadcrumb-separator {
+  color: var(--text-muted);
+  margin: 0;
+  user-select: none;
+}
+
+.pane-content {
+  overflow-y: auto;
+  flex-grow: 1;
+  min-height: 0;
+  /* No top padding: the sticky header's `top: 0` catches at the scroll
+     container's padding edge, so any top padding here leaves a gap where
+     scrolled row content is still visible (unclipped) above the header. */
+  padding: 0 4px 4px 0;
+}
+
+.pane-content::-webkit-scrollbar { width: 8px; }
+.pane-content::-webkit-scrollbar-thumb { background: rgba(238, 240, 245, 0.12); border-radius: 4px; }
+
+.explorer-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  line-height: 20px;
+  text-align: left;
+}
+
+.explorer-table th,
+.explorer-table td {
+  padding: 8px;
+  border-bottom: 1px solid rgba(238, 240, 245, 0.06);
+}
+
+/* Size and Modified are figures: mono, tabular and never wrapping. */
+.explorer-table th:nth-child(3),
+.explorer-table th:nth-child(4),
+.explorer-table td:nth-child(3),
+.explorer-table td:nth-child(4) {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--text-muted);
+}
+
+.explorer-table th {
+  color: var(--text-muted);
+  font-weight: 500;
+  font-size: 12px;
+  letter-spacing: 0.01em;
+  /* Sticky header needs an opaque background - at a translucent fill it let
+     scrolled-under row text visibly bleed through the header text. */
+  background: var(--card-bg);
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+.explorer-table tbody tr:hover {
+  background: var(--surface-raised);
+}
+
+.explorer-row-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--text-main);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+/* Release names are one long word. Breaking anywhere lets this column shrink
+   so Size, Modified and Actions stay inside the pane. */
+.explorer-row-item > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.explorer-row-item.directory {
+  font-weight: 500;
+}
+
+.explorer-row-item svg {
+  color: var(--text-muted);
+}
+
+.explorer-row-actions {
+  display: flex;
+  gap: 4px;
+}
+
+.btn-explorer-action {
+  width: 28px;
+  height: 28px;
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  border-radius: 6px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: var(--transition);
+}
+
+.btn-explorer-action:hover {
+  background: rgba(238, 240, 245, 0.08);
+}
+
+.btn-delete-local:hover,
+.btn-delete-remote:hover {
+  background: rgba(229, 72, 77, 0.12);
+  color: var(--danger-bright);
+}
+
+/* Push/Pull are transfers, not destructive actions - keep their hover state
+   in their direction's color so they don't read as dangerous. */
+.btn-push-local:hover { color: var(--upload); }
+.btn-pull-remote:hover { color: var(--download); }
+
+/* Rename is neither a transfer nor destructive - a neutral hover keeps it
+   visually distinct from both push/pull's direction color and delete's red. */
+.btn-rename-local:hover,
+.btn-rename-remote:hover {
+  color: var(--text-main);
+}
+
+.btn-explorer-action:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+.explorer-table td.empty-list {
+  text-align: center;
+  color: var(--text-muted);
+  padding: 32px 0;
+}
+
+/* Rows app.js builds for the loading and error states. They carry
+   .empty-list too; this only tightens the padding and colors an error. */
+.explorer-table td.state-cell {
+  padding: 24px 0;
+}
+
+.explorer-table td.state-cell.error {
+  color: var(--danger-bright);
+}
+
+.explorer-table td.state-cell svg.lucide {
+  vertical-align: -4px;
+  margin-right: 4px;
+}
+
+/* An empty remote folder offers to create a directory */
+.explorer-table td.explorer-empty {
+  padding: 40px 24px;
+}
+
+.explorer-empty-note {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 16px;
+  color: var(--warning);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.explorer-empty-note code {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-main);
+  background: var(--surface-raised);
+  padding: 2px 4px;
+  border-radius: 4px;
+}
+
+.explorer-parent-row {
+  cursor: pointer;
+}
+
+/* Schedule Day Selector. The same chip is reused for notification events. */
+.day-checkbox-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.day-checkbox-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 8px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-secondary);
+  background: var(--surface-raised);
+  border: 1px solid var(--card-border);
+  border-radius: 6px;
+  cursor: pointer;
+  user-select: none;
+  transition: var(--transition);
+}
+
+.day-checkbox-label:hover {
+  background: var(--surface-hover);
+  border-color: var(--card-border-strong);
+  color: var(--text-main);
+}
+
+.day-checkbox-label.active {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 50%, transparent);
+  color: var(--accent);
+}
+
+/* Footer: quiet text links */
+.app-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 32px;
+  padding-top: 16px;
+  border-top: 1px solid var(--card-border);
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 20px;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.app-footer a {
+  color: var(--text-muted);
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+  transition: var(--transition);
+}
+
+.app-footer a:hover {
+  color: var(--text-main);
+}
+
+.footer-right {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.footer-right .support-text {
+  font-weight: 400;
+}
+
+.footer-right .support-buttons {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+@media (max-width: 768px) {
+  .app-footer {
+    flex-direction: column;
+    align-items: flex-start;
+    text-align: left;
+    margin-top: 24px;
+    padding-top: 16px;
+    gap: 8px;
+  }
+
+  .footer-right {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+}
+/* Profile Selector Styles */
+.profile-select-wrapper {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.profile-select {
+  height: 36px;
+  background-color: var(--surface-raised);
+  border: 1px solid var(--card-border);
+  color: var(--text-main);
+  border-radius: 8px;
+  padding: 0 32px 0 12px;
+  font-family: inherit;
+  font-size: 14px;
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+  transition: var(--transition);
+  background-image: url('data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22%237a8296%22%20d%3D%22M287%2069.4a17.6%2017.6%200%200%200-13-5.4H18.4c-5%200-9.3%201.8-12.9%205.4A17.6%2017.6%200%200%200%200%2082.4c0%205%201.8%209.3%205.4%2012.9l128%20127.9c3.6%203.6%207.8%205.4%2012.8%205.4s9.2-1.8%2012.8-5.4L287%2095c3.5-3.5%205.4-7.8%205.4-12.9%200-5-1.9-9.2-5.5-12.8z%22%2F%3E%3C%2Fsvg%3E');
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 12px auto;
+  min-width: 160px;
+  outline: none;
+}
+
+#header-profile-selector.profile-select {
+  height: 100%;
+  min-width: 0;
+  background: transparent;
+  border: none;
+  padding: 0 20px 0 4px;
+  background-position: right 0 center;
+}
+
+.profile-select:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent);
+}
+
+#header-profile-selector.profile-select:focus {
+  border: none;
+  box-shadow: none;
+}
+
+.profile-select option {
+  background-color: var(--bg-deep);
+  color: var(--text-main);
+}
+
+.profile-manager-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+  flex-wrap: wrap;
+}
+
+.profile-manager-row > .profile-select {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+
+.profile-manager-actions {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* Toast notifications: a deep surface, one icon in the color of its meaning */
+#toast-container {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  z-index: 10000;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: min(380px, calc(100vw - 32px));
+}
+
+.toast {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 8px 12px 16px;
+  background: var(--bg-deep);
+  border: 1px solid var(--card-border-strong);
+  border-radius: 8px;
+  opacity: 0;
+  transform: translateX(8px);
+  transition: opacity 200ms var(--ease), transform 200ms var(--ease);
+}
+
+.toast.toast-visible {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+.toast > svg {
+  margin-top: 2px;
+  color: var(--text-muted);
+}
+
+.toast.toast-success > svg:first-child { color: var(--success); }
+.toast.toast-error > svg:first-child { color: var(--danger-bright); }
+.toast.toast-warning > svg:first-child { color: var(--warning); }
+.toast.toast-info > svg:first-child { color: var(--info); }
+
+.toast-message {
+  flex-grow: 1;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--text-main);
+  white-space: pre-line;
+}
+
+.toast-close {
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  background: none;
+  border: none;
+  border-radius: 4px;
+  padding: 0;
+  cursor: pointer;
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: var(--transition);
+}
+
+.toast-close:hover {
+  background: var(--surface-raised);
+  color: var(--text-main);
+}
+
+.toast-close > svg.lucide {
+  width: 16px;
+  height: 16px;
+}
+
+@media (max-width: 640px) {
+  #toast-container {
+    top: auto;
+    bottom: 16px;
+    right: 16px;
+    left: 16px;
+    max-width: none;
+  }
+}
+
+/* App-native confirm/prompt modal (replaces native confirm()/prompt()) */
+.app-confirm-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10001;
+  background: rgba(7, 8, 13, 0.7);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.app-confirm-card {
+  width: 100%;
+  max-width: 420px;
+  background: var(--bg-deep);
+  border: 1px solid var(--card-border-strong);
+  border-radius: 16px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  animation: modal-rise 300ms var(--ease);
+}
+
+.app-confirm-message {
+  margin: 0;
+  color: var(--text-main);
+  font-size: 14px;
+  line-height: 20px;
+  white-space: pre-line;
+}
+
+.app-confirm-input {
+  width: 100%;
+  height: 40px;
+  padding: 0 12px;
+  background: var(--surface-raised);
+  border: 1px solid var(--card-border);
+  border-radius: 8px;
+  color: var(--text-main);
+  font-family: inherit;
+  font-size: 14px;
+  outline: none;
+  transition: var(--transition);
+}
+
+.app-confirm-input:focus {
+  border-color: var(--accent);
+}
+
+.app-confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* A destructive confirmation gets a solid red confirm, unlike the quiet
+   danger buttons in the panels. White on this red is only 3.9:1, so the
+   label takes the dark ink instead, which clears 5:1 in both states. The
+   hover rule repeats the color so the lighter hover text of the quiet
+   danger buttons cannot reach it. */
+.app-confirm-actions .btn-danger {
+  background: var(--danger);
+  border-color: transparent;
+  color: var(--bg-deep);
+}
+
+.app-confirm-actions .btn-danger:hover {
+  background: var(--danger-fill-hover);
+  color: var(--bg-deep);
+}
+
+/* Notification Channel Cards */
+.notification-channel-card {
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: 8px;
+  padding: 16px;
+  margin-bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.channel-card-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.channel-card-header .channel-name-input {
+  flex: 1;
+  min-width: 10rem;
+}
+
+.channel-card-header .channel-type-select {
+  flex-shrink: 0;
+}
+
+.channel-card-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px;
+}
+
+.channel-card-events {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+#notification-channels-list {
+  grid-column: 1 / -1;
+}
+
+#notification-channels-list > .field-hint {
+  display: block;
+  margin: 8px 0;
+}
+
+/* ------------------------------------------------------------------
+   The job list (2.11): one row per job, its folders, its status, its next
+   run, its last result, and the run-now / pause / abort / edit / delete
+   actions. Reuses the explorer table's bones so the two lists read as one
+   product.
+   ------------------------------------------------------------------ */
+.jobs-card .card-header {
+  margin-bottom: 12px;
+}
+
+.jobs-table-wrap {
+  max-height: 30rem;
+  overflow: auto;
+}
+
+.jobs-table-wrap::-webkit-scrollbar {
+  height: 8px;
+}
+
+.jobs-table td {
+  vertical-align: top;
+}
+
+.job-row:hover {
+  background: var(--surface-hover);
+}
+
+.job-identity {
+  min-width: 16rem;
+}
+
+.job-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.job-id {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--text-main);
+  overflow-wrap: anywhere;
+}
+
+.job-direction-icon {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  color: var(--upload);
+}
+
+.job-direction-icon.pull {
+  color: var(--download);
+}
+
+.job-route {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.job-folders {
+  margin-top: 2px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.job-folders .route {
+  width: 20px;
+  margin: 0 4px;
+  vertical-align: middle;
+}
+
+.job-status {
+  min-width: 11rem;
+}
+
+.job-status-detail {
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-muted);
+}
+
+.job-speed {
+  margin-top: 2px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+/* A queued run is its own state, not a flavour of syncing: nothing of it
+   has touched the remote yet (2.6's recorded gap, closed). A wedged job is
+   the one red word on the page. */
+.pulse-badge.queued { color: var(--info); }
+.pulse-badge.queued::before { background: var(--info); }
+
+.pulse-badge.wedged { color: var(--danger-bright); }
+.pulse-badge.wedged::before { background: var(--danger); }
+
+.job-next-run,
+.job-last-result {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 12rem;
+}
+
+.jobs-actions {
+  white-space: nowrap;
+}
+
+/* The two live-transfer cards under the job list: the same direction
+   headings the old pair of sync cards carried, shown only while something
+   transfers. */
+.transfers-card .status-body {
+  padding-top: 12px;
+}
+
+.transfers-card .status-body .active-transfers-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 180px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+/* The job bar under the explorer's two panes: which job they are pointed
+   at. Lives at the bottom of the drawer so the panes keep their height. */
+.explorer-jobbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--card-border);
+}
+
+.explorer-jobbar label {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.explorer-jobbar .explorer-select {
+  flex: 1 1 14rem;
+  max-width: 24rem;
+}
+
+.explorer-jobbar .field-hint {
+  margin: 0;
+  flex: 2 1 18rem;
+  white-space: normal;
+}
+
+/* The direction picker in the job editor reuses the day chips' look. */
+.job-direction-label {
+  cursor: pointer;
+}
+
+/* Responsive design adjustments */
+@media (max-width: 900px) {
+  .job-identity {
+    min-width: 10rem;
+  }
+
+  .job-status {
+    min-width: 7rem;
+  }
+
+  .explorer-jobbar {
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 1200px) {
+  /* One column: jobs and transfers, then averages, then history. */
+  .dashboard-grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr);
+  }
+
+  .metrics-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: none;
+  }
+}
+
+@media (max-height: 820px) {
+  .chart-wrapper {
+    min-height: 240px;
+  }
+}
+
+@media (max-width: 768px) {
+  .app-container {
+    padding: 16px;
+  }
+
+  .metrics-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .settings-drawer {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    padding: 16px !important;
+    height: 100% !important;
+  }
+
+  .account-bar {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    margin-bottom: 8px;
+  }
+
+  .profile-select-wrapper.account-pill {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  #header-profile-selector {
+    min-width: 0;
+  }
+
+  .app-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 16px;
+    margin-bottom: 16px;
+    padding-bottom: 16px;
+  }
+
+  .brand-info {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+
+  .logo-area h1 {
+    font-size: 16px;
+    line-height: 20px;
+  }
+
+  .brand-meta {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .header-controls {
+    width: 100%;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .control-buttons-group {
+    flex-wrap: wrap;
+    gap: 4px;
+    width: 100%;
+  }
+
+  /* Four navigation buttons in two rows of two */
+  .control-buttons-group .btn {
+    flex: 1 1 calc(50% - 4px);
+    min-width: 0;
+    white-space: nowrap;
+    padding: 0 8px;
+    font-size: 13px;
+  }
+
+  .explorer-drawer .explorer-container {
+    grid-template-columns: 1fr;
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+    gap: 16px;
+    padding-bottom: 16px;
+  }
+
+  .explorer-drawer .explorer-pane {
+    height: 380px !important;
+    min-height: 380px !important;
+    flex-shrink: 0;
+  }
+
+  .explorer-drawer .pane-content {
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+  }
+
+  .logs-drawer .console-wrapper {
+    padding: 12px !important;
+    margin-top: 16px !important;
+  }
+
+  .form-grid {
+    grid-template-columns: 1fr !important;
+    gap: 16px !important;
+  }
+
+  .form-section,
+  .form-group.full-width {
+    grid-column: span 1 !important;
+  }
+
+  .grid-2,
+  .grid-auto {
+    grid-template-columns: 1fr;
+  }
+
+  .drawer-actions {
+    flex-direction: column !important;
+    gap: 8px !important;
+    align-items: stretch;
+  }
+
+  .drawer-actions .btn {
+    width: 100% !important;
+  }
+
+  .drawer-header .drawer-actions {
+    flex-direction: row !important;
+    gap: 4px !important;
+    margin-top: 0 !important;
+    padding-top: 0 !important;
+    border-top: none !important;
+  }
+
+  .drawer-header .drawer-actions .btn,
+  .drawer-header .btn {
+    width: auto !important;
+  }
+
+  .help-drawer .modal-body {
+    flex: 1 !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+    padding: 0 !important;
+  }
+
+  .modal-tab-content-wrapper {
+    flex: 1 !important;
+    min-height: 0 !important;
+    overflow-y: auto !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .status-card:has(.pulse-badge.syncing) .route::after,
+  .app-confirm-card {
+    animation: none;
+  }
+}

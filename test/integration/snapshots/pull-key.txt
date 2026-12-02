@@ -1,0 +1,28 @@
+set sftp:connect-program "/tmp/lftp/bin/r2/ssh-r2 -a -x -o Compression=no -c aes128-gcm@openssh.com,aes256-gcm@openssh.com,chacha20-poly1305@openssh.com,aes128-ctr,aes192-ctr,aes256-ctr -o StrictHostKeyChecking=yes -o UserKnownHostsFile=/tmp/lftp/conn/p1/known_hosts -o ConnectTimeout=30 -o ServerAliveInterval=15 -o ServerAliveCountMax=3 -i /tmp/lftp/conn/p1/id_rsa"
+open -p "22" -u "tester,***" sftp://"sftp"
+set cmd:interactive yes
+set cmd:show-status yes
+set cmd:status-interval 1s
+set ftp:list-options -a
+set sftp:auto-confirm yes
+set pget:min-chunk-size 1M
+set sftp:max-packets-in-flight 64
+set sftp:size-read 64k
+set pget:default-n 16
+set mirror:use-pget-n 16
+set mirror:parallel-transfer-count 2
+set mirror:parallel-directories yes
+set xfer:use-temp-file yes
+set xfer:temp-file-name *.lftp
+set net:timeout 30
+set net:max-retries 3
+set net:reconnect-interval-base 10
+set net:reconnect-interval-max 10
+
+mkdir -f "/downloads/A"
+mv "/downloads/A" "/downloads/A_lftp"
+mkdir -f "/downloads/A"
+mirror -c -v --Move "/downloads/A_lftp" "/local-pull/A"
+wait all
+quit
+

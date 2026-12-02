@@ -1,0 +1,40 @@
+<?xml version="1.0"?>
+<!--
+  An Unraid Docker template for several jobs sharing one NAS mount: a pull
+  job into /local-pull/A and another into /local-pull/B, both under the same
+  Unassigned Devices share. Import it from the Docker tab ("Add Container",
+  then the template file) or copy it to
+  /boot/config/plugins/dockerMan/templates-user/.
+
+  The share has to be mounted before the container starts; see
+  docs/UNRAID_NFS.md, which is the guide this template follows. Icon and
+  support links point at SyncHarbor.
+-->
+<Container version="2">
+  <Name>syncharbor</Name>
+  <Repository>middlepathlabs/syncharbor:latest</Repository>
+  <Registry>https://hub.docker.com/r/middlepathlabs/syncharbor/</Registry>
+  <Network>bridge</Network>
+  <MyIP/>
+  <Shell>sh</Shell>
+  <Privileged>false</Privileged>
+  <Support>https://github.com/MiddlePathLabs/SyncHarbor/issues</Support>
+  <Project>https://github.com/MiddlePathLabs/SyncHarbor</Project>
+  <Overview>Push and pull files over SFTP with lftp, on schedules or as the moment a file lands. Several jobs share one container and one NAS mount, each with its own folders, and the web UI shows every job's status, live transfers, history and its own log.&#13;&#13;Keep /config on appdata (local storage), never on the share. Match PUID and PGID to the owner of the folders on the NAS, and mount the share before the container starts: docs/UNRAID_NFS.md in the repository has the long version.</Overview>
+  <Category>Tools: Network:Other</Category>
+  <WebUI>http://[IP]:[PORT:9342]</WebUI>
+  <Icon>https://raw.githubusercontent.com/MiddlePathLabs/SyncHarbor/main/public/icon.png</Icon>
+  <ExtraParams>--init --security-opt=no-new-privileges:true</ExtraParams>
+  <PostArgs/>
+  <CPUset/>
+  <DateInstalled/>
+  <DonateText/>
+  <DonateLink/>
+  <Config Name="Web UI" Target="9342" Default="9342" Mode="tcp" Description="The web interface." Type="Port" Display="always" Required="true" Mask="false">9342</Config>
+  <Config Name="Appdata" Target="/config" Default="/mnt/user/appdata/syncharbor" Mode="rw" Description="Settings, SSH keys, transfer history and the per-job logs. Keep it on appdata: the share is where the files go, not where the settings live." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/syncharbor</Config>
+  <Config Name="NAS downloads" Target="/local-pull" Default="" Mode="rw" Description="The mounted share. Each job pulls into its own folder under it, for example /local-pull/A and /local-pull/B." Type="Path" Display="always" Required="true" Mask="false"/>
+  <Config Name="PUID" Target="PUID" Default="99" Mode="" Description="User ID the transfers write as. Set it to the numeric owner of the job folders on the NAS; 99 is Unraid's nobody." Type="Variable" Display="always" Required="true" Mask="false">99</Config>
+  <Config Name="PGID" Target="PGID" Default="100" Mode="" Description="Group ID, as above. 100 is Unraid's users." Type="Variable" Display="always" Required="true" Mask="false">100</Config>
+  <Config Name="UMASK" Target="UMASK" Default="002" Mode="" Description="002 creates files 664 and folders 775, so the rest of the share can read them." Type="Variable" Display="always" Required="false" Mask="false">002</Config>
+  <Config Name="Timezone" Target="TZ" Default="" Mode="" Description="Time zone for the log timestamps and the schedules, for example Europe/Berlin." Type="Variable" Display="advanced" Required="false" Mask="false"/>
+</Container>

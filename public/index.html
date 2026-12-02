@@ -1,0 +1,1010 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SyncHarbor</title>
+  <link rel="icon" type="image/png" href="/favicon.png">
+  <link rel="shortcut icon" href="/favicon.ico">
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#0b0d14">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="LFTP Sync">
+  <link rel="apple-touch-icon" href="/icon-192.png">
+  <!-- Self-hosted IBM Plex Sans & JetBrains Mono -->
+  <link rel="stylesheet" href="/vendor/fonts/fonts.css">
+  <!-- All third-party JS is vendored locally rather than loaded from a CDN.
+       An unpinned CDN script (e.g. lucide@latest) runs whatever the publisher
+       released most recently, and allowlisting a whole CDN host in the CSP lets
+       any injected markup pull an arbitrary npm package from it. Local copies
+       keep script-src restricted to 'self'. -->
+  <script src="/vendor/chart.umd.min.js"></script>
+  <script src="/vendor/lucide.min.js"></script>
+  <script src="/vendor/qrcode.js"></script>
+  <link rel="stylesheet" href="style.css?v=19">
+</head>
+<body>
+  <div class="app-container">
+    <!-- Account Bar: sign out, kept visually distinct from the main nav below -->
+    <div class="account-bar" id="account-bar">
+      <button id="btn-logout" class="account-pill account-pill-danger" title="Sign out" style="display: none;">
+        <i data-lucide="log-out" class="account-pill-icon"></i>
+        <span>Log out</span>
+      </button>
+    </div>
+
+    <!-- Header -->
+    <header class="app-header">
+      <div class="logo-area">
+        <i data-lucide="folder-sync" class="logo-mark" aria-hidden="true"></i>
+        <div class="brand-info">
+          <h1>SyncHarbor</h1>
+          <div class="brand-meta">
+            <span class="app-version">v2.6.3</span>
+            <div class="connection-badge" id="ws-status">
+              <span class="status-dot red"></span>
+              <span id="ws-status-text">Disconnected</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="header-controls">
+        <div class="control-buttons-group">
+          <button id="btn-help-toggle" class="btn btn-secondary" title="Help guide">
+            <i data-lucide="help-circle"></i>
+            <span>Help</span>
+          </button>
+          <button id="btn-explorer-toggle" class="btn btn-secondary" title="File Explorer">
+            <i data-lucide="folder-open"></i>
+            <span>File Explorer</span>
+          </button>
+          <button id="btn-logs-toggle" class="btn btn-secondary" title="Live console logs">
+            <i data-lucide="terminal"></i>
+            <span>Live Logs</span>
+          </button>
+          <button id="btn-settings-toggle" class="btn btn-secondary" title="Connection settings">
+            <i data-lucide="sliders"></i>
+            <span>Settings</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Shown when a job's run is wedged, over its time limit, or still has
+         processes alive from a previous run (filled in by app.js) -->
+    <div id="run-guard-banner" class="run-guard-banner" role="alert" hidden></div>
+
+    <!-- Dashboard Main Grid -->
+    <main class="dashboard-grid">
+
+      <!-- Left Column: the job list and the live transfers -->
+      <section class="dashboard-col left-col">
+
+        <!-- The job list -->
+        <div class="dashboard-card jobs-card">
+          <div class="card-header">
+            <div class="card-header-group">
+              <h3 id="jobs-heading">Jobs</h3>
+              <p class="card-caption">Every transfer this container runs, on its own schedule</p>
+            </div>
+            <button id="btn-add-job" class="btn btn-primary btn-small" title="Add a job">
+              <i data-lucide="plus"></i>
+              <span>Add job</span>
+            </button>
+          </div>
+          <div class="pane-content jobs-table-wrap" role="region" aria-labelledby="jobs-heading" tabindex="0">
+            <table class="explorer-table jobs-table">
+              <thead>
+                <tr>
+                  <th scope="col">Job</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Next run</th>
+                  <th scope="col">Last result</th>
+                  <th scope="col" class="jobs-actions-col">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="jobs-list-body">
+                <!-- Dynamically populated -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Active Transfers, one card per direction -->
+        <div class="dashboard-card status-card transfers-card" id="push-transfers-card" style="display: none;">
+          <div class="status-header">
+            <div class="status-title-group">
+              <h3>Active uploads</h3>
+              <span class="status-direction">Local<span class="route" aria-hidden="true"><span class="route-head"></span></span><span class="sr-only">to</span>Remote</span>
+            </div>
+            <!-- Shown only for File Explorer transfers; a job's own run is
+                     controlled by its row's Run/Pause/Abort buttons. -->
+            <div class="explorer-transfer-controls" id="push-explorer-controls" style="display: none;">
+              <button id="btn-push-explorer-pause" class="btn btn-secondary btn-xs" title="Pause this transfer">
+                <i data-lucide="pause"></i>
+                <span id="btn-push-explorer-pause-text">Pause</span>
+              </button>
+              <button id="btn-push-explorer-abort" class="btn btn-danger btn-xs" title="Abort this transfer">
+                <i data-lucide="square"></i>
+                <span>Abort</span>
+              </button>
+            </div>
+          </div>
+          <div class="status-body">
+            <div class="active-transfers-list" id="push-active-transfers"></div>
+          </div>
+        </div>
+
+        <div class="dashboard-card status-card transfers-card" id="pull-transfers-card" style="display: none;">
+          <div class="status-header">
+            <div class="status-title-group">
+              <h3>Active downloads</h3>
+              <span class="status-direction">Remote<span class="route" aria-hidden="true"><span class="route-head"></span></span><span class="sr-only">to</span>Local</span>
+            </div>
+            <div class="explorer-transfer-controls" id="pull-explorer-controls" style="display: none;">
+              <button id="btn-pull-explorer-pause" class="btn btn-secondary btn-xs" title="Pause this transfer">
+                <i data-lucide="pause"></i>
+                <span id="btn-pull-explorer-pause-text">Pause</span>
+              </button>
+              <button id="btn-pull-explorer-abort" class="btn btn-danger btn-xs" title="Abort this transfer">
+                <i data-lucide="square"></i>
+                <span>Abort</span>
+              </button>
+            </div>
+          </div>
+          <div class="status-body">
+            <div class="active-transfers-list" id="pull-active-transfers"></div>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- Right Column: averages and the speed history chart -->
+      <section class="dashboard-col right-col">
+        <div class="metrics-grid">
+          <div class="dashboard-card metric-card">
+            <div class="metric-content">
+              <span class="metric-label" id="stat-push-avg-label">Upload avg speed (7d)</span>
+              <span class="metric-value" id="stat-push-avg-speed">0.00 Mbps</span>
+              <span class="metric-sub" id="stat-push-avg-speed-mbs">0.00 MB/s</span>
+            </div>
+          </div>
+          <div class="dashboard-card metric-card">
+            <div class="metric-content">
+              <span class="metric-label" id="stat-pull-avg-label">Download avg speed (7d)</span>
+              <span class="metric-value" id="stat-pull-avg-speed">0.00 Mbps</span>
+              <span class="metric-sub" id="stat-pull-avg-speed-mbs">0.00 MB/s</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="dashboard-card chart-card">
+          <div class="card-header">
+            <div class="card-header-group">
+              <h3>Speed history</h3>
+              <p class="card-caption">Average speed of the last 20 sync runs, in Mbps</p>
+            </div>
+            <div class="chart-legend-custom">
+              <div class="legend-item" id="legend-upload" data-dataset-index="0">
+                <span class="legend-dot upload"></span>
+                <span>Upload</span>
+              </div>
+              <div class="legend-item" id="legend-download" data-dataset-index="1">
+                <span class="legend-dot download"></span>
+                <span>Download</span>
+              </div>
+              <button id="clear-history-btn" class="btn btn-icon-only btn-danger-light" title="Clear speed history" aria-label="Clear speed history">
+                <i data-lucide="trash-2"></i>
+              </button>
+            </div>
+          </div>
+          <div class="chart-wrapper">
+            <canvas id="speedChart"></canvas>
+            <!-- Shown by app.js until the first sync records a speed -->
+            <div class="chart-empty" id="chart-empty">
+              <strong>No speed history yet</strong>
+              <span>Speeds are recorded when a sync finishes</span>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="app-footer">
+      <div class="footer-left">
+        <a href="https://github.com/MiddlePathLabs/SyncHarbor" target="_blank" class="footer-link">
+          <i data-lucide="github"></i>
+          <span>GitHub repository</span>
+        </a>
+      </div>
+      <div class="footer-right">
+        <span class="support-text">Based on <a href="https://github.com/cj0r/lftp-sync-manager" target="_blank" rel="noopener">lftp-sync-manager</a> by cj0r</span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Drawer Overlay Backdrop -->
+  <div id="drawer-backdrop" class="drawer-backdrop"></div>
+
+  <!-- Job Editor Drawer -->
+  <div id="job-drawer" class="settings-drawer" inert>
+    <div class="drawer-header">
+      <div class="drawer-title-area">
+        <i data-lucide="list-checks"></i>
+        <h3 id="job-drawer-title">Add job</h3>
+      </div>
+      <button id="btn-job-close" class="btn btn-icon-only" title="Close the job editor">
+        <i data-lucide="x"></i>
+      </button>
+    </div>
+
+    <form id="job-form" class="settings-form" novalidate>
+      <div class="form-grid">
+
+        <!-- What transfers, and where -->
+        <div class="form-section">
+          <h4>Connection and direction</h4>
+        </div>
+        <div class="form-group full-width">
+          <label for="job-connection">Connection</label>
+          <select id="job-connection" class="profile-select">
+            <!-- Dynamically populated -->
+          </select>
+          <span class="field-hint">The remote server this job transfers with. Manage connections under Settings</span>
+        </div>
+        <div class="form-group full-width" id="job-direction-group">
+          <label>Direction</label>
+          <div class="grid-2">
+            <label class="day-checkbox-label job-direction-label" id="job-direction-pull-label">
+              <input type="radio" name="job-direction" id="job-direction-pull" value="pull" checked style="display:none;">
+              Download (Remote to Local)
+            </label>
+            <label class="day-checkbox-label job-direction-label" id="job-direction-push-label">
+              <input type="radio" name="job-direction" id="job-direction-push" value="push" style="display:none;">
+              Upload (Local to Remote)
+            </label>
+          </div>
+          <span class="field-hint" id="job-direction-hint">A job's direction is fixed once the job exists</span>
+        </div>
+        <div class="form-group">
+          <label for="job-source" id="job-source-label">Remote source folder</label>
+          <input type="text" id="job-source" placeholder="e.g. /downloads/A">
+          <span class="field-hint" id="job-source-hint">Source directory on the remote SFTP server</span>
+        </div>
+        <div class="form-group">
+          <label for="job-target" id="job-target-label">Local destination folder (in the container)</label>
+          <input type="text" id="job-target" placeholder="e.g. /local-pull/A">
+          <span class="field-hint" id="job-target-hint">Local directory the files land in. It must be mapped in your Docker container</span>
+        </div>
+
+        <!-- Triggers -->
+        <div class="form-section">
+          <h4>Triggers</h4>
+        </div>
+        <div class="form-group full-width toggle-group">
+          <label class="toggle-switch">
+            <input type="checkbox" id="job-enabled">
+            <span class="slider"></span>
+          </label>
+          <span class="toggle-label">Job enabled (the master switch)</span>
+        </div>
+        <div class="form-group full-width toggle-group">
+          <label class="toggle-switch">
+            <input type="checkbox" id="job-cron-enabled">
+            <span class="slider"></span>
+          </label>
+          <span class="toggle-label">Run on a schedule (cron)</span>
+        </div>
+        <div class="form-group full-width" id="job-cron-schedule-group" style="display: none;">
+          <label for="job-cron-schedule">Cron schedule</label>
+          <input type="text" id="job-cron-schedule" placeholder="e.g. 0 * * * * (hourly)">
+          <span class="field-hint">Minute, hour, day, month and day of week, for example <code>0 * * * *</code> for hourly</span>
+        </div>
+        <div class="form-group full-width toggle-group" id="job-watch-group" style="display: none;">
+          <label class="toggle-switch">
+            <input type="checkbox" id="job-watch-enabled">
+            <span class="slider"></span>
+          </label>
+          <span class="toggle-label">Run when files appear (watch the local source folder)</span>
+        </div>
+
+        <!-- Filters -->
+        <div class="form-section">
+          <h4>Filters</h4>
+        </div>
+        <div class="form-group">
+          <label for="job-exclude-patterns">Exclude patterns (glob)</label>
+          <input type="text" id="job-exclude-patterns" placeholder="e.g. *.tmp, *.part, Thumbs.db">
+          <span class="field-hint">Comma-separated wildcard patterns to exclude</span>
+        </div>
+        <div class="form-group">
+          <label for="job-include-patterns">Include patterns (glob)</label>
+          <input type="text" id="job-include-patterns" placeholder="e.g. *.mkv, *.mp4">
+          <span class="field-hint">Comma-separated wildcard patterns. Only matching files are included</span>
+        </div>
+
+        <!-- Behaviour -->
+        <div class="form-section">
+          <h4>Behaviour</h4>
+        </div>
+        <div class="form-group full-width toggle-group">
+          <label class="toggle-switch">
+            <input type="checkbox" id="job-delete">
+            <span class="slider"></span>
+          </label>
+          <span class="toggle-label">Delete target files (remove files missing at source, --delete)</span>
+        </div>
+        <div class="form-group full-width toggle-group">
+          <label class="toggle-switch">
+            <input type="checkbox" id="job-dry-run">
+            <span class="slider"></span>
+          </label>
+          <span class="toggle-label">Dry run mode (log actions without changing files, --dry-run)</span>
+        </div>
+        <div class="form-group full-width toggle-group">
+          <label class="toggle-switch">
+            <input type="checkbox" id="job-fix-ownership" aria-labelledby="job-fix-ownership-label" aria-describedby="job-fix-ownership-status">
+            <span class="slider"></span>
+          </label>
+          <span class="toggle-label" id="job-fix-ownership-label">Fix ownership after sync (chown to PUID:PGID)</span>
+        </div>
+        <div class="form-group full-width">
+          <span id="job-fix-ownership-status" class="field-hint" role="status" aria-live="polite">Requires the app to run as root. Ownership changes are skipped on all NFS mounts because root-squash may reject chown.</span>
+        </div>
+        <div class="form-group full-width toggle-group">
+          <label class="toggle-switch">
+            <input type="checkbox" id="job-ignore-time">
+            <span class="slider"></span>
+          </label>
+          <span class="toggle-label">Ignore modification time (match size and presence only, --ignore-time)</span>
+        </div>
+        <div class="form-group full-width toggle-group">
+          <label class="toggle-switch">
+            <input type="checkbox" id="job-only-missing">
+            <span class="slider"></span>
+          </label>
+          <span class="toggle-label">Only sync missing files (skip existing files, --only-missing)</span>
+        </div>
+
+        <!-- Throttle -->
+        <div class="form-section">
+          <h4>Speed limit</h4>
+        </div>
+        <div class="form-group full-width toggle-group">
+          <label class="toggle-switch">
+            <input type="checkbox" id="job-throttle-enabled">
+            <span class="slider"></span>
+          </label>
+          <span class="toggle-label">Enable speed throttling (rate limiting)</span>
+        </div>
+        <div id="job-throttle-fields" class="form-group full-width form-panel stack" style="display: none;">
+          <div class="grid-2">
+            <div class="form-group">
+              <label for="job-throttle-download">Download limit (KB/s)</label>
+              <input type="number" id="job-throttle-download" placeholder="e.g. 1024 (1 MB/s)" min="0">
+              <span class="field-hint">Leave blank or 0 for unlimited</span>
+            </div>
+            <div class="form-group">
+              <label for="job-throttle-upload">Upload limit (KB/s)</label>
+              <input type="number" id="job-throttle-upload" placeholder="e.g. 512 (0.5 MB/s)" min="0">
+              <span class="field-hint">Leave blank or 0 for unlimited</span>
+            </div>
+          </div>
+          <div class="grid-2">
+            <div class="form-group">
+              <label for="job-throttle-start">Schedule start</label>
+              <input type="time" id="job-throttle-start">
+            </div>
+            <div class="form-group">
+              <label for="job-throttle-end">Schedule end</label>
+              <input type="time" id="job-throttle-end">
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Schedule days</label>
+            <div class="day-checkbox-grid">
+              <label class="day-checkbox-label">
+                <input type="checkbox" class="throttle-day-checkbox" value="1"> Mon
+              </label>
+              <label class="day-checkbox-label">
+                <input type="checkbox" class="throttle-day-checkbox" value="2"> Tue
+              </label>
+              <label class="day-checkbox-label">
+                <input type="checkbox" class="throttle-day-checkbox" value="3"> Wed
+              </label>
+              <label class="day-checkbox-label">
+                <input type="checkbox" class="throttle-day-checkbox" value="4"> Thu
+              </label>
+              <label class="day-checkbox-label">
+                <input type="checkbox" class="throttle-day-checkbox" value="5"> Fri
+              </label>
+              <label class="day-checkbox-label">
+                <input type="checkbox" class="throttle-day-checkbox" value="6"> Sat
+              </label>
+              <label class="day-checkbox-label">
+                <input type="checkbox" class="throttle-day-checkbox" value="0"> Sun
+              </label>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="drawer-actions">
+        <button type="button" id="btn-job-delete" class="btn btn-danger-light" style="display: none;">
+          <i data-lucide="trash-2"></i>
+          Delete job
+        </button>
+        <button type="button" id="btn-job-cancel" class="btn btn-secondary">
+          Cancel
+        </button>
+        <button type="submit" id="btn-job-save" class="btn btn-primary">
+          <i data-lucide="save"></i>
+          Save job
+        </button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Settings Drawer Panel -->
+  <div id="settings-drawer" class="settings-drawer" inert>
+    <div class="drawer-header">
+      <div class="drawer-title-area">
+        <i data-lucide="sliders"></i>
+        <h3>Settings</h3>
+      </div>
+      <button id="btn-settings-close" class="btn btn-icon-only" title="Close settings">
+        <i data-lucide="x"></i>
+      </button>
+    </div>
+
+    <form id="settings-form" class="settings-form" novalidate>
+      <div class="form-grid">
+
+        <!-- Connection Manager Section -->
+        <div class="form-section">
+          <h4>Connections</h4>
+        </div>
+        <div class="form-group full-width">
+          <label for="settings-connection-selector">Manage connection</label>
+          <div class="profile-manager-row">
+            <select id="settings-connection-selector" class="profile-select">
+              <!-- Dynamically populated via JavaScript -->
+            </select>
+            <div class="profile-manager-actions">
+              <button type="button" id="btn-add-connection" class="btn btn-secondary btn-xs" title="Add a new connection">
+                <i data-lucide="plus"></i>
+                <span>Add</span>
+              </button>
+              <button type="button" id="btn-rename-connection" class="btn btn-secondary btn-xs" title="Rename connection">
+                <i data-lucide="edit-3"></i>
+                <span>Rename</span>
+              </button>
+              <button type="button" id="btn-delete-connection" class="btn btn-danger-light btn-xs" title="Delete connection and its jobs">
+                <i data-lucide="trash-2"></i>
+                <span>Delete</span>
+              </button>
+            </div>
+          </div>
+          <span class="field-hint">Create, rename or delete connections. Selecting a connection loads its settings below. Jobs are edited from the job list</span>
+        </div>
+
+        <!-- Server Credentials -->
+        <div class="form-section">
+          <h4>SFTP server connection</h4>
+        </div>
+        <div class="form-group full-width">
+          <label for="host">Host IP or domain</label>
+          <input type="text" id="host" placeholder="e.g. sftp.example.com">
+          <span class="field-hint">The SFTP server IP address or host domain</span>
+        </div>
+        <div class="form-group">
+          <label for="port">SFTP port</label>
+          <input type="number" id="port" placeholder="22">
+          <span class="field-hint">Port of the SFTP server, 22 by default</span>
+        </div>
+        <div class="form-group">
+          <label for="login">Username</label>
+          <input type="text" id="login" placeholder="login username">
+          <span class="field-hint">SFTP account login username</span>
+        </div>
+        <div class="form-group full-width">
+          <label for="pass">Password</label>
+          <input type="password" id="pass" placeholder="leave empty if using SSH keys">
+          <span class="field-hint">Passphrase or password. Leave it empty if key authentication is configured, or enter <code>file:/run/secrets/name</code> to read it from a mounted file when it is used</span>
+        </div>
+
+        <!-- SSH Key Handshake Panel -->
+        <div class="form-group full-width form-panel stack">
+          <div class="form-panel-title">
+            <span><i data-lucide="key"></i>SSH key authentication</span>
+            <span id="ssh-key-status" class="status-badge">Not configured</span>
+          </div>
+          <p class="field-hint">Automate passwordless transfers using SSH private/public key-pair authentication. Generating and authorizing a key allows you to safely clear the password field.</p>
+          <div class="panel-actions">
+            <button type="button" id="btn-ssh-generate" class="btn btn-secondary btn-small">
+              <i data-lucide="plus-circle"></i>
+              Generate key pair
+            </button>
+            <button type="button" id="btn-ssh-authorize" class="btn btn-primary btn-small" disabled>
+              <i data-lucide="shield-check"></i>
+              Authorize on remote host
+            </button>
+          </div>
+          <div id="ssh-pubkey-display-wrapper" class="stack-8" style="display: none;">
+            <label for="ssh-public-key">Public key (id_rsa.pub)</label>
+            <div class="field-row">
+              <input type="text" id="ssh-public-key" readonly class="input-mono">
+              <button type="button" id="btn-copy-ssh-key" class="btn btn-secondary btn-icon-only" title="Copy public key" aria-label="Copy public key">
+                <i data-lucide="copy"></i>
+              </button>
+            </div>
+          </div>
+          <!-- The host key of this connection: shown with its fingerprint, and
+               it has to be confirmed before anything connects (4.1). -->
+          <div id="host-key-panel" class="stack-8">
+            <div class="form-panel-title">
+              <span><i data-lucide="shield-check"></i>Host key</span>
+              <span id="host-key-status" class="status-badge">Not checked</span>
+            </div>
+            <p class="field-hint" id="host-key-detail">
+              The server's host key is asked for and compared with the one saved for this
+              connection. A key seen for the first time has to be confirmed here before this
+              connection can transfer, and a key that has changed is refused.
+            </p>
+            <div class="panel-actions">
+              <button type="button" id="btn-host-key-check" class="btn btn-secondary btn-small">
+                <i data-lucide="search"></i>
+                Check host key
+              </button>
+              <button type="button" id="btn-host-key-confirm" class="btn btn-primary btn-small" disabled>
+                <i data-lucide="shield-check"></i>
+                Confirm this host key
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Engine Tuning -->
+        <div class="form-section">
+          <h4>LFTP performance</h4>
+        </div>
+        <div class="form-group">
+          <label for="nfile">Parallel files</label>
+          <input type="number" id="nfile" min="1" max="10" placeholder="2">
+          <span class="field-hint">Maximum number of files transferred concurrently</span>
+        </div>
+        <div class="form-group">
+          <label for="nsegment">Segments per file</label>
+          <input type="number" id="nsegment" min="1" max="32" placeholder="16">
+          <span class="field-hint">Parallel connections per file (pget). Downloads only; uploads use one connection per file</span>
+        </div>
+        <div class="form-group">
+          <label for="minchunk">Min chunk (MB)</label>
+          <input type="number" id="minchunk" min="1" placeholder="1">
+          <span class="field-hint">Minimum file size required to trigger segmentation</span>
+        </div>
+        <div class="form-group">
+          <label for="maxLogLines">Max log lines</label>
+          <input type="number" id="maxLogLines" min="1000" placeholder="5000">
+          <span class="field-hint">Number of terminal lines kept in the live log view</span>
+        </div>
+        <div class="form-group">
+          <label for="averageSpeedDays">Average speed days</label>
+          <input type="number" id="averageSpeedDays" min="1" max="90" placeholder="7">
+          <span class="field-hint">Timeframe in days used to calculate average sync speeds</span>
+        </div>
+        <div class="form-group">
+          <label for="logLevel">Logging level</label>
+          <select id="logLevel">
+            <option value="1">1 - Minimal (transfers and errors)</option>
+            <option value="2">2 - Standard (default output)</option>
+            <option value="3">3 - Debug / verbose (detailed diagnostics)</option>
+          </select>
+          <span class="field-hint">How much the sync logs record</span>
+        </div>
+
+        <!-- Notification Channels -->
+        <div class="form-section">
+          <h4>Notification channels</h4>
+        </div>
+        <div class="form-group full-width">
+          <span class="field-hint">Send alerts for this connection's jobs to Discord, Telegram, Gotify, ntfy or a custom JSON webhook</span>
+        </div>
+        <div id="notification-channels-list" class="full-width"></div>
+        <div class="form-group full-width">
+          <button type="button" id="btn-add-notification-channel" class="btn btn-secondary btn-small">
+            <i data-lucide="plus-circle"></i>
+            Add channel
+          </button>
+        </div>
+
+        <!-- Security Settings -->
+        <div class="form-section">
+          <h4>Web security and authentication</h4>
+        </div>
+        <div class="form-group full-width toggle-group">
+          <label class="toggle-switch">
+            <input type="checkbox" id="authEnabled">
+            <span class="slider"></span>
+          </label>
+          <span class="toggle-label">Enable web authentication (sign-in page)</span>
+        </div>
+
+        <div id="auth-credentials-fields" class="full-width-fields" style="display: none;">
+          <div class="grid-auto">
+            <div class="form-group">
+              <label for="authUser">Admin username</label>
+              <input type="text" id="authUser" placeholder="admin">
+              <span class="field-hint">Used to sign in to the web panel</span>
+            </div>
+            <div class="form-group">
+              <label for="authPassword">Admin password</label>
+              <input type="password" id="authPassword" placeholder="&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;" autocomplete="new-password">
+              <span class="field-hint">Leave blank to keep the current password</span>
+            </div>
+          </div>
+
+          <div class="form-group full-width toggle-group">
+            <label class="toggle-switch">
+              <input type="checkbox" id="mfaEnabled">
+              <span class="slider"></span>
+            </label>
+            <span class="toggle-label">Enable multi-factor authentication (MFA, Google Authenticator)</span>
+          </div>
+
+          <div id="mfa-setup-panel" class="form-panel stack" style="display: none;">
+            <div class="mfa-setup-row">
+              <div id="mfa-qrcode-container">
+                <!-- QR Code rendered here via JavaScript -->
+              </div>
+              <div class="stack-8">
+                <span class="step-title">1. Scan the QR code or copy the key</span>
+                <div class="field-row">
+                  <input type="text" id="mfa-secret-display" readonly class="input-mono">
+                  <button type="button" id="btn-copy-mfa-secret" class="btn btn-secondary btn-small">Copy</button>
+                </div>
+                <span class="field-hint">Set up your authenticator app, such as Google Authenticator or Authy, with this key</span>
+              </div>
+            </div>
+
+            <div class="stack-8 mfa-verify">
+              <span class="step-title">2. Enter a code to activate</span>
+              <div class="field-row">
+                <input type="text" id="mfa-verify-code" placeholder="6-digit code" maxlength="6" inputmode="numeric" class="input-code">
+                <button type="button" id="btn-verify-mfa-code" class="btn btn-secondary">Verify and link</button>
+                <span id="mfa-setup-status" class="mfa-status"></span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="drawer-actions">
+        <button type="button" id="btn-test-connection" class="btn btn-secondary">
+          <i data-lucide="activity"></i>
+          Test connection
+        </button>
+        <button type="submit" id="btn-save-settings" class="btn btn-primary">
+          <i data-lucide="save"></i>
+          Save settings
+        </button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Explorer Drawer Panel -->
+  <div id="explorer-drawer" class="settings-drawer explorer-drawer" inert>
+    <div class="drawer-header">
+      <div class="drawer-title-area">
+        <i data-lucide="folder-open"></i>
+        <h3>File Explorer</h3>
+      </div>
+      <div class="drawer-actions">
+        <button id="btn-explorer-close" class="btn btn-icon-only" title="Close File Explorer">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+    </div>
+
+    <div class="explorer-container">
+      <!-- Left Pane: Local Storage -->
+      <div class="explorer-pane" id="local-explorer-pane">
+        <div class="pane-header">
+          <div class="pane-header-row">
+            <h4>Local files</h4>
+            <span class="field-hint" id="explorer-local-base"></span>
+          </div>
+        </div>
+        <div class="explorer-toolbar">
+          <input type="text" id="local-filter-input" class="explorer-filter-input" placeholder="Filter">
+          <div class="explorer-batch-bar" id="local-batch-bar" style="display: none;">
+            <span id="local-batch-count" class="explorer-batch-count"></span>
+            <button id="btn-batch-push-local" class="btn btn-small btn-primary">
+              <i data-lucide="upload"></i> Push selected
+            </button>
+            <button id="btn-batch-delete-local" class="btn btn-small btn-danger">
+              <i data-lucide="trash-2"></i> Delete selected
+            </button>
+            <button id="btn-batch-clear-local" class="btn btn-small btn-secondary">Clear</button>
+          </div>
+        </div>
+        <div class="pane-breadcrumbs" id="local-breadcrumbs">
+          <span class="breadcrumb-item" data-path="/">/</span>
+        </div>
+        <div class="pane-content">
+          <table class="explorer-table">
+            <thead>
+              <tr>
+                <th class="explorer-checkbox-cell" scope="col"><input type="checkbox" id="local-select-all"></th>
+                <th class="sortable" scope="col" data-sort="name" tabindex="0" aria-sort="ascending">Name<span class="sort-icon"></span></th>
+                <th class="sortable" scope="col" data-sort="size" tabindex="0" aria-sort="none">Size<span class="sort-icon"></span></th>
+                <th class="sortable" scope="col" data-sort="mtime" tabindex="0" aria-sort="none">Modified<span class="sort-icon"></span></th>
+                <th scope="col">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="local-file-list">
+              <!-- Dynamically populated -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Right Pane: Remote Server -->
+      <div class="explorer-pane" id="remote-explorer-pane">
+        <div class="pane-header">
+          <div class="pane-header-row">
+            <h4>Remote files</h4>
+            <span class="field-hint" id="explorer-remote-base"></span>
+          </div>
+        </div>
+        <div class="explorer-toolbar">
+          <input type="text" id="remote-filter-input" class="explorer-filter-input" placeholder="Filter">
+          <div class="explorer-batch-bar" id="remote-batch-bar" style="display: none;">
+            <span id="remote-batch-count" class="explorer-batch-count"></span>
+            <button id="btn-batch-pull-remote" class="btn btn-small btn-primary">
+              <i data-lucide="download"></i> Pull selected
+            </button>
+            <button id="btn-batch-delete-remote" class="btn btn-small btn-danger">
+              <i data-lucide="trash-2"></i> Delete selected
+            </button>
+            <button id="btn-batch-clear-remote" class="btn btn-small btn-secondary">Clear</button>
+          </div>
+        </div>
+        <div class="pane-breadcrumbs" id="remote-breadcrumbs">
+          <span class="breadcrumb-item" data-path="/">/</span>
+        </div>
+        <div class="pane-content">
+          <table class="explorer-table">
+            <thead>
+              <tr>
+                <th class="explorer-checkbox-cell" scope="col"><input type="checkbox" id="remote-select-all"></th>
+                <th class="sortable" scope="col" data-sort="name" tabindex="0" aria-sort="ascending">Name<span class="sort-icon"></span></th>
+                <th class="sortable" scope="col" data-sort="size" tabindex="0" aria-sort="none">Size<span class="sort-icon"></span></th>
+                <th class="sortable" scope="col" data-sort="mtime" tabindex="0" aria-sort="none">Modified<span class="sort-icon"></span></th>
+                <th scope="col">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="remote-file-list">
+              <!-- Dynamically populated -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    <!-- The job the two panes are pointed at -->
+    <div class="explorer-jobbar">
+      <label for="explorer-job-select">Job</label>
+      <select id="explorer-job-select" class="explorer-select">
+        <!-- Dynamically populated -->
+      </select>
+      <span class="field-hint">The panes show this job's local and remote folders; transfers and edits outside the job's folders are asked about</span>
+    </div>
+  </div>
+
+  <!-- Logs Drawer Panel -->
+  <div id="logs-drawer" class="settings-drawer logs-drawer" inert>
+    <div class="drawer-header">
+      <div class="drawer-title-area">
+        <i data-lucide="terminal"></i>
+        <h3>Live logs</h3>
+      </div>
+      <div class="drawer-actions">
+        <button id="btn-toggle-raw-logs" class="btn btn-icon-only" title="Show raw output">
+          <i data-lucide="code"></i>
+        </button>
+        <button id="btn-clear-console" class="btn btn-icon-only" title="Clear the view">
+          <i data-lucide="eraser"></i>
+        </button>
+        <button id="btn-clear-server-logs" class="btn btn-icon-only btn-danger-light" title="Delete logs from the server">
+          <i data-lucide="trash-2"></i>
+        </button>
+        <span class="toolbar-divider" aria-hidden="true"></span>
+        <a id="btn-download-logs" href="/api/logs/app?lines=5000" target="_blank" class="btn btn-icon-only" title="Download the chosen log in full">
+          <i data-lucide="download"></i>
+        </a>
+        <a id="btn-download-logs-redacted" href="/api/logs/app?lines=5000&redact=true" target="_blank" class="btn btn-icon-only" title="Download the chosen log, redacted (hides host and username, safe to share)">
+          <i data-lucide="shield"></i>
+        </a>
+        <span class="toolbar-divider" aria-hidden="true"></span>
+        <button id="btn-logs-close" class="btn btn-icon-only" title="Close logs">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+    </div>
+    <div class="log-tabs" role="group" aria-label="Log source">
+      <label for="log-source-select" class="log-source-label">Job</label>
+      <select id="log-source-select" class="log-source-select" aria-label="Log source">
+        <option value="app">App (no job)</option>
+      </select>
+    </div>
+    <div class="console-wrapper" id="console-panel" role="tabpanel" aria-label="Log output" tabindex="0">
+      <pre id="console-output">Connecting to WebSocket server...</pre>
+    </div>
+  </div>
+
+  <!-- Help Drawer Panel -->
+  <div id="help-modal" class="settings-drawer help-drawer" inert>
+    <div class="drawer-header">
+      <div class="modal-title-area">
+        <i data-lucide="help-circle"></i>
+        <h3>LFTP Transfer Manager guide</h3>
+      </div>
+      <button id="btn-help-close" class="btn btn-icon-only" title="Close help">
+        <i data-lucide="x"></i>
+      </button>
+    </div>
+    <div class="modal-body help-modal-body">
+      <!-- Tabs Header -->
+      <div class="modal-tabs" role="tablist" aria-label="Help topics">
+        <button type="button" class="modal-tab-btn active" data-tab="help-tab-overview" role="tab" aria-selected="true" aria-controls="help-tab-overview">
+          <i data-lucide="info"></i>
+          Overview and volumes
+        </button>
+        <button type="button" class="modal-tab-btn" data-tab="help-tab-ssh" role="tab" aria-selected="false" aria-controls="help-tab-ssh" tabindex="-1">
+          <i data-lucide="key"></i>
+          SSH key guide
+        </button>
+        <button type="button" class="modal-tab-btn" data-tab="help-tab-advanced" role="tab" aria-selected="false" aria-controls="help-tab-advanced" tabindex="-1">
+          <i data-lucide="settings"></i>
+          Parameters and env
+        </button>
+      </div>
+
+      <div class="modal-tab-content-wrapper">
+        <!-- Tab 1: Overview & Volumes -->
+        <div id="help-tab-overview" class="help-tab-pane active" role="tabpanel">
+          <section class="help-section">
+            <h4>Overview</h4>
+            <p>
+              This application manages high-speed automated transfers between a remote SFTP server and your local directories.
+              It uses <strong>LFTP</strong> to accelerate speeds through multi-segmented (pget) and parallel connection threads.
+              Transfers are organized as <strong>jobs</strong>: each job is one folder pair on one connection, with its own
+              schedule, filters and behaviour. Several jobs can share one connection.
+            </p>
+          </section>
+          <section class="help-section">
+            <h4>Required Docker volume mounts</h4>
+            <p>For file transfers and configuration persistence to work, map these directories in Docker:</p>
+            <table class="env-table">
+              <thead>
+                <tr>
+                  <th>Container path</th>
+                  <th>Description and mapping</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>/config</code></td>
+                  <td>Stores settings, logs, public and private keys, and history, for example <code>/mnt/user/appdata/syncharbor</code></td>
+                </tr>
+                <tr>
+                  <td><code>/local-push</code></td>
+                  <td>Folder containing the files to upload, for example <code>/mnt/user/appdata/syncharbor/upload</code></td>
+                </tr>
+                <tr>
+                  <td><code>/local-pull</code></td>
+                  <td>Folder where downloaded files are saved, for example <code>/mnt/user/appdata/syncharbor/download</code></td>
+                </tr>
+              </tbody>
+            </table>
+          </section>
+        </div>
+
+        <!-- Tab 2: SSH Key Guide -->
+        <div id="help-tab-ssh" class="help-tab-pane" role="tabpanel" style="display: none;">
+          <section class="help-section">
+            <h4>Automated SSH key authentication</h4>
+            <p>
+              SSH key-pair authentication is the recommended way to secure connection credentials and keep plain-text passwords out of configuration files.
+            </p>
+            <div class="help-callout">
+              <span class="help-callout-title"><i data-lucide="info"></i>In-app handshake</span>
+              <ol>
+                <li>Open the <strong>Settings</strong> drawer and select the connection</li>
+                <li>Click <strong>Generate key pair</strong>. The app creates an Ed25519 key inside your persistent <code>/config</code> folder</li>
+                <li>Enter your SFTP password in the connection settings</li>
+                <li>Click <strong>Authorize on remote host</strong>. The app logs in, sets the remote directory permissions and appends the public key to <code>~/.ssh/authorized_keys</code> on the remote server</li>
+                <li>Once authorized, <strong>delete the password from the settings form</strong> and click Save. The app then authenticates without a password</li>
+              </ol>
+            </div>
+          </section>
+          <section class="help-section">
+            <h4>Manual SSH key setup</h4>
+            <p>To configure authentication manually, mount your existing SSH directory as a read-only volume:</p>
+            <div class="help-callout">
+              <span>Mount path: <code>~/.ssh:/root/.ssh:ro</code></span>
+              <span>Your private key file needs secure permissions on the host system:</span>
+              <pre>chmod 600 ~/.ssh/id_rsa</pre>
+            </div>
+          </section>
+        </div>
+
+        <!-- Tab 3: Parameters & Env -->
+        <div id="help-tab-advanced" class="help-tab-pane" role="tabpanel" style="display: none;">
+          <section class="help-section">
+            <h4>Performance parameters</h4>
+            <ul>
+              <li><strong>Parallel files</strong>: the maximum number of files transferred at the same time. It helps most with many small files</li>
+              <li><strong>Segments per file</strong>: divides large files into pieces that download in parallel, which gets around single-connection rate limits</li>
+            </ul>
+          </section>
+          <section class="help-section">
+            <h4>Container environment variables</h4>
+            <table class="env-table">
+              <thead>
+                <tr>
+                  <th>Variable</th>
+                  <th>Default</th>
+                  <th>Description</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>PORT</code></td>
+                  <td><code>9342</code></td>
+                  <td>Web GUI port</td>
+                </tr>
+                <tr>
+                  <td><code>PUID</code> / <code>PGID</code></td>
+                  <td><code>99</code> / <code>100</code></td>
+                  <td>User and group IDs for host permission mapping</td>
+                </tr>
+                <tr>
+                  <td><code>TZ</code></td>
+                  <td><code>UTC</code></td>
+                  <td>Timezone of logs and scheduler</td>
+                </tr>
+              </tbody>
+            </table>
+          </section>
+        </div>
+      </div>
+    </div>
+    <div class="drawer-actions help-drawer-footer">
+      <label class="checkbox-label">
+        <input type="checkbox" id="chk-help-suppress">
+        <span>Do not show this help automatically on startup</span>
+      </label>
+      <button id="btn-help-ok" class="btn btn-primary">Got it</button>
+    </div>
+  </div>
+
+  <!-- App-native confirm/prompt modal (replaces blocking native confirm()/prompt() dialogs) -->
+  <div id="app-confirm-overlay" class="app-confirm-overlay" style="display: none;">
+    <div class="app-confirm-card">
+      <p id="app-confirm-message" class="app-confirm-message"></p>
+      <div id="app-confirm-input-wrapper" class="app-confirm-input-wrapper" style="display: none;">
+        <input type="text" id="app-confirm-input" class="app-confirm-input">
+      </div>
+      <div class="app-confirm-actions">
+        <button type="button" id="app-confirm-cancel" class="btn btn-secondary">Cancel</button>
+        <button type="button" id="app-confirm-ok" class="btn btn-primary">OK</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js?v=20"></script>
+</body>
+</html>

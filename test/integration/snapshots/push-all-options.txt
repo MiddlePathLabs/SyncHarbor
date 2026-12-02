@@ -1,0 +1,27 @@
+set sftp:connect-program "/tmp/lftp/bin/r1/ssh-r1 -a -x -o StrictHostKeyChecking=yes -o UserKnownHostsFile=/tmp/lftp/conn/p1/known_hosts"
+open -p "22" -u "tester,***" sftp://"sftp"
+set cmd:interactive yes
+set cmd:show-status yes
+set cmd:status-interval 1s
+set ftp:list-options -a
+set sftp:auto-confirm yes
+set pget:min-chunk-size 4M
+set sftp:max-packets-in-flight 64
+set sftp:size-read 64k
+set pget:default-n 8
+set mirror:use-pget-n 8
+set mirror:parallel-transfer-count 3
+set mirror:parallel-directories yes
+set xfer:use-temp-file yes
+set xfer:temp-file-name *.lftp
+set net:timeout 30
+set net:max-retries 3
+set net:reconnect-interval-base 10
+set net:reconnect-interval-max 10
+set net:limit-total-rate 8192:8192
+set net:limit-rate 8192:8192
+
+mirror -R -c -v --Remove-source-files --delete --dry-run --ignore-time --only-missing -X "*.tmp" -X ".DS_Store" -I "*.bin" "/local-push/up/" "/downloads/inbox"
+wait all
+quit
+

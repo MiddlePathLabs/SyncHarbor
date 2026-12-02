@@ -1,0 +1,38 @@
+services:
+  syncharbor:
+    image: middlepathlabs/syncharbor:latest
+    container_name: syncharbor
+    restart: unless-stopped
+    # Reaps orphaned lftp/ssh helper processes. The image already runs under
+    # tini, so this is only a safety net for older images.
+    init: true
+    security_opt:
+      - no-new-privileges:true
+    # Optional hardening, not needed for the app to work:
+    # pids_limit caps processes in the container. A sync uses about
+    # Segments x Parallel Files ssh processes per direction (32 by default),
+    # so keep it at 2x that plus ~30 if you set it.
+    # pids_limit: 256
+    # tmpfs keeps ssh's runtime copies of the key and known_hosts in memory;
+    # without it they sit in the container's own filesystem, also fine.
+    # tmpfs:
+    #   - /tmp/lftp:mode=0700
+    # Optional, see the README's Security section:
+    # environment:
+    #   - TRUST_PROXY=loopback, linklocal, uniquelocal   # which proxies may set X-Forwarded-*
+    #   - ALLOW_REMOTE_WITHOUT_AUTH=false                # true only if sign-in happens in front of it
+    #   - SYNC_MAX_RUNTIME_MINUTES=240                   # stop a sync running longer than this (0 = never)
+    ports:
+      - "9342:9342"
+    volumes:
+      # Persistent configuration, logs, and transfer history
+      - /path/to/local/config:/config
+      # Local Upload Folder containing files to upload/push
+      - /path/to/local/upload:/local-push
+      # Local Download Folder where files will be downloaded/pulled
+      - /path/to/local/download:/local-pull
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"

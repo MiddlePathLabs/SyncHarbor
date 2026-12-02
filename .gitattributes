@@ -1,0 +1,9 @@
+# The integration fixtures are copied into Linux images, read by a shell, or
+# compared byte for byte with what the app logs. Each needs LF line endings
+# wherever the repository is checked out, Windows with core.autocrlf=true
+# included: a CRLF entrypoint does not run, a CRLF users.txt appends \r to
+# every password, and a CRLF snapshot never matches.
+test/integration/sftp/** text eol=lf
+test/integration/nfs/** text eol=lf
+test/integration/snapshots/** text eol=lf
+docker-entrypoint.sh text eol=lf

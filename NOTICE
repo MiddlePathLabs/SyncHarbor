@@ -1,0 +1,17 @@
+SyncHarbor
+Copyright (C) 2026 MiddlePathLabs
+
+SyncHarbor is based on lftp-sync-manager by cj0r
+(https://github.com/cj0r/lftp-sync-manager), as of its 2.6.3 release
+(upstream commit 7479d52, 2026-11-17). cj0r keeps the copyright in the
+code SyncHarbor inherited.
+
+MiddlePathLabs modified that work from 2026-11 onward. The changes include
+connections and jobs in place of profiles, a per-job scheduler and run
+queue, per-connection SSH keys and host keys, JSON storage with migration,
+storage and mount checks, and running as PUID:PGID.
+
+This program is free software: you can redistribute it and/or modify it
+under the terms of the GNU General Public License as published by the Free
+Software Foundation, version 3 of the License. It is distributed WITHOUT
+ANY WARRANTY; see the LICENSE file for details.

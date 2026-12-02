@@ -1,0 +1,67 @@
+# Several jobs sharing one NAS mount.
+#
+# The deployment docs/UNRAID_NFS.md describes, reduced to what a user needs;
+# that guide names the integration test that backs each part. One NFS export is
+# bind-mounted at
+# /local-pull, and each job keeps its own folder under it: job A pulls into
+# /local-pull/A, job B into /local-pull/B. The schedules, the folders and the
+# rest of each job's behaviour are settings in the app; this file only gives
+# the jobs a mount and a user to write as.
+#
+# Before starting:
+#
+#   mkdir -p /mnt/nas/downloads/A /mnt/nas/downloads/B
+#   chown 1000:1000 /mnt/nas/downloads/A /mnt/nas/downloads/B   # your export's owner
+#
+# and make sure the share is mounted before Docker starts, or the app will see
+# an empty mount point (docs/UNRAID_NFS.md, "Mount the share before the
+# container").
+services:
+  syncharbor:
+    image: middlepathlabs/syncharbor:latest
+    container_name: syncharbor
+    restart: unless-stopped
+    # Reaps orphaned lftp/ssh helper processes. The image already runs under
+    # tini, so this is only a safety net.
+    init: true
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      # The numeric owner of the job folders on the export, so the files the
+      # app writes are owned correctly from the start and no chown has to go
+      # over NFS (root squash refuses one). Check it on the NAS with:
+      #   stat -c '%u:%g' /srv/nfs/downloads/A
+      - PUID=1000
+      - PGID=1000
+      # 002 leaves files 664 and folders 775: group-writable, which is what a
+      # share that other users or services read expects.
+      - UMASK=002
+    ports:
+      - "9342:9342"
+    volumes:
+      # Settings, SSH keys, transfer history and the per-job logs. Local disk
+      # only: a config directory on the share is re-read on every request and
+      # is the one thing that must survive the NAS being away.
+      - /srv/appdata/syncharbor:/config
+      # The NAS share, mounted by the host first. bind.propagation is what
+      # makes a share mounted *after* this container started appear inside it;
+      # with Docker's default (rprivate) the container keeps looking at the
+      # empty mount point.
+      - type: bind
+        source: /mnt/nas/downloads
+        target: /local-pull
+        bind:
+          propagation: rslave
+    tmpfs:
+      # ssh reads its runtime copies of the key and known_hosts from here, so
+      # they never touch the config share on the hot path.
+      - /tmp/lftp:mode=0700
+    # Optional and not needed for the app to work: TRUST_PROXY and
+    # ALLOW_REMOTE_WITHOUT_AUTH for a reverse proxy (README's Security
+    # section), SYNC_MAX_RUNTIME_MINUTES, and a pids_limit of about twice
+    # Segments x Parallel Files plus 30 (256 with the defaults).
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"

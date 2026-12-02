@@ -1,0 +1,211 @@
+name: Release
+
+# Builds and publishes the SyncHarbor Docker image
+# (github.com/MiddlePathLabs/SyncHarbor):
+#
+#   tag v1.2.3          -> the IMAGE below at 1.2.3 and :latest, a GitHub
+#                          Release with the CHANGELOG notes, the Docker Hub
+#                          overview updated from docs/dockerhub.md, and the
+#                          1.2.3.beta test image and branch deleted. This is
+#                          the release.
+#   push to main        -> :main image only
+#   push to a *.beta branch, or "Run workflow" on any branch
+#                       -> :<branch-name>
+#
+# A version tag is what ships: it must match package.json and be on
+# main's history. An older version tagged later (a hotfix for an old
+# line) gets its own image tag but never moves :latest backwards.
+#
+# Every image is smoke-tested (it must start and answer its health endpoint)
+# before anything is pushed.
+on:
+  push:
+    tags: ['v*']
+    branches: [main, '*.beta']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  IMAGE: middlepathlabs/syncharbor
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # create the GitHub Release, delete the X.Y.Z.beta branch
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Ref names come from whoever pushed them and may contain shell syntax, so
+      # they're only ever read from environment variables, never pasted into
+      # the script with ${{ }}.
+      - name: Determine Docker Tags and the Newest Release
+        id: prep
+        env:
+          REF: ${{ github.ref }}
+          REF_NAME: ${{ github.ref_name }}
+          REF_TYPE: ${{ github.ref_type }}
+        run: |
+          if [[ "$REF_TYPE" == tag ]]; then
+            VERSION="${REF_NAME#v}"
+            PKG_VERSION="$(node -p 'require("./package.json").version')"
+            if [[ "$VERSION" != "$PKG_VERSION" ]]; then
+              echo "::error::Tag $REF_NAME but package.json says $PKG_VERSION"
+              exit 1
+            fi
+            if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+              echo "::error::$REF_NAME isn't on main. Push main first, then the tag."
+              exit 1
+            fi
+            # Only the newest version moves :latest.
+            NEWEST="$(git tag -l 'v[0-9]*' --sort=-v:refname | head -n1)"
+            {
+              echo "tags<<EOF"
+              echo "${IMAGE}:${VERSION}"
+              if [[ "$NEWEST" == "$REF_NAME" ]]; then echo "${IMAGE}:latest"; fi
+              echo "EOF"
+            } >> "$GITHUB_OUTPUT"
+            echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+            echo "is_tag=true" >> "$GITHUB_OUTPUT"
+            if [[ "$NEWEST" == "$REF_NAME" ]]; then
+              echo "is_newest=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "::warning::$REF_NAME is older than $NEWEST, so :latest stays where it is."
+              echo "is_newest=false" >> "$GITHUB_OUTPUT"
+            fi
+          elif [[ "$REF" == refs/heads/main && "$GITHUB_EVENT_NAME" == push ]]; then
+            echo "tags=${IMAGE}:main" >> "$GITHUB_OUTPUT"
+            echo "version=main" >> "$GITHUB_OUTPUT"
+            echo "is_tag=false" >> "$GITHUB_OUTPUT"
+            echo "is_newest=false" >> "$GITHUB_OUTPUT"
+          else
+            # Beta branch or a manual run: tag the image with the branch name,
+            # with characters Docker tags can't hold replaced by hyphens.
+            SANITIZED_BRANCH="$(printf '%s' "$REF_NAME" | sed 's/[^a-zA-Z0-9_.-]/-/g')"
+            echo "tags=${IMAGE}:${SANITIZED_BRANCH}" >> "$GITHUB_OUTPUT"
+            echo "version=${SANITIZED_BRANCH}" >> "$GITHUB_OUTPUT"
+            echo "is_tag=false" >> "$GITHUB_OUTPUT"
+            echo "is_newest=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build the amd64 image to test
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          load: true
+          tags: syncharbor:test
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Smoke test it before anything is pushed
+        run: |
+          docker run -d --name lsm -p 9342:9342 syncharbor:test
+          for _ in $(seq 30); do
+            curl -fs http://127.0.0.1:9342/api/auth/status && exit 0
+            sleep 2
+          done
+          docker logs lsm; exit 1
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@v4
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Build and Push Docker Image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.prep.outputs.tags }}
+          build-args: |
+            VERSION=${{ steps.prep.outputs.version }}
+            REVISION=${{ github.sha }}
+          provenance: mode=max
+          sbom: true
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      # Pushing a tag doesn't make a GitHub Release, and the repo page's
+      # "Latest release" only follows Releases. Notes are this version's
+      # CHANGELOG section. Re-running the workflow updates the notes in place.
+      - name: Publish the GitHub Release
+        if: steps.prep.outputs.is_tag == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          REF_NAME: ${{ github.ref_name }}
+          VERSION: ${{ steps.prep.outputs.version }}
+          IS_NEWEST: ${{ steps.prep.outputs.is_newest }}
+        run: |
+          notes="$RUNNER_TEMP/notes.md"
+          awk -v head="## ${VERSION}" '
+            /^## / { if (found) exit; if ($0 == head || index($0, head " ") == 1) { found = 1; next } }
+            found' CHANGELOG.md > "$notes"
+          if ! grep -q '[^[:space:]]' "$notes"; then
+            echo "::warning::No '## ${VERSION}' section in CHANGELOG.md"
+            echo "See [CHANGELOG.md](CHANGELOG.md)." > "$notes"
+          fi
+          if gh release view "$REF_NAME" >/dev/null 2>&1; then
+            gh release edit "$REF_NAME" --notes-file "$notes"
+          else
+            gh release create "$REF_NAME" --verify-tag --title "$REF_NAME" \
+              --notes-file "$notes" --latest="$IS_NEWEST"
+          fi
+
+      # The overview is docs/dockerhub.md. This needs DOCKERHUB_TOKEN to have
+      # Read, Write, Delete access; with a narrower token it only warns, since
+      # the image is already published by now.
+      - name: Update the Docker Hub overview
+        if: steps.prep.outputs.is_newest == 'true'
+        continue-on-error: true
+        uses: peter-evans/dockerhub-description@v5
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+          repository: ${{ env.IMAGE }}
+          readme-filepath: docs/dockerhub.md
+
+      # The X.Y.Z.beta test image and branch are done with once X.Y.Z ships.
+      # Left behind, the beta image is what Docker Hub lists as newest.
+      - name: Delete the beta image and branch
+        if: steps.prep.outputs.is_tag == 'true'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+          BETA: ${{ steps.prep.outputs.version }}.beta
+        run: |
+          jwt="$(jq -n --arg u "$DOCKERHUB_USERNAME" --arg p "$DOCKERHUB_TOKEN" '{username: $u, password: $p}' |
+            curl -fsS -H 'Content-Type: application/json' -d @- https://hub.docker.com/v2/users/login | jq -r .token)"
+          echo "::add-mask::$jwt"
+          code="$(curl -sS -o /dev/null -w '%{http_code}' -X DELETE -H "Authorization: Bearer $jwt" \
+            "https://hub.docker.com/v2/repositories/${IMAGE}/tags/${BETA}/")"
+          case "$code" in
+            2*) echo "Deleted ${IMAGE}:${BETA}" ;;
+            404) echo "No ${IMAGE}:${BETA} image" ;;
+            *) echo "::warning::Couldn't delete ${IMAGE}:${BETA} (HTTP $code); DOCKERHUB_TOKEN needs Read, Write, Delete access" ;;
+          esac
+          if gh api -X DELETE "repos/${GITHUB_REPOSITORY}/git/refs/heads/${BETA}" >/dev/null 2>&1; then
+            echo "Deleted branch ${BETA}"
+          else
+            echo "No ${BETA} branch"
+          fi
