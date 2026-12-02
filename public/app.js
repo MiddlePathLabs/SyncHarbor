@@ -2505,15 +2505,10 @@ function updateExplorerMatches() {
   explorerMatchNames = new Set();
 
   if (enabled && ready) {
-    const localFiles = new Map(lastLocalFiles.filter(file => !file.isDirectory).map(file => [file.name, file]));
+    const localSizes = new Map(lastLocalFiles.filter(file => !file.isDirectory).map(file => [file.name, file.size]));
     for (const remote of lastRemoteFiles) {
-      // Older remote listings can omit the time of day. Their parsed epoch is
-      // suitable for sorting, but it cannot establish a minute-level match.
-      if (remote.isDirectory || !/\d{2}:\d{2}$/.test(remote.mtime)) continue;
-      const local = localFiles.get(remote.name);
-      if (local && Number.isSafeInteger(remote.size) && local.size === remote.size &&
-          Number.isFinite(local.mtimeEpoch) && Number.isFinite(remote.mtimeEpoch) &&
-          Math.floor(local.mtimeEpoch / 60000) === Math.floor(remote.mtimeEpoch / 60000)) {
+      if (!remote.isDirectory && Number.isSafeInteger(remote.size) && remote.size >= 0 &&
+          localSizes.get(remote.name) === remote.size) {
         explorerMatchNames.add(remote.name);
       }
     }
@@ -3176,7 +3171,7 @@ function renderLocalFileList(files) {
           <span class="${rowClass}" data-name="${escapeHtml(f.name)}" data-isdir="${f.isDirectory}">
             <i data-lucide="${icon}"></i>
             <span>${escapeHtml(f.name)}</span>
-            <span class="sr-only explorer-match-note" hidden>Matches the file in the other pane</span>
+            <span class="sr-only explorer-match-note" hidden>Same name and size in the other pane</span>
           </span>
         </td>
         <td>${displaySize}</td>
@@ -3500,7 +3495,7 @@ function renderRemoteFileList(files) {
           <span class="${rowClass}" data-name="${escapeHtml(f.name)}" data-isdir="${f.isDirectory}">
             <i data-lucide="${icon}"></i>
             <span>${escapeHtml(f.name)}</span>
-            <span class="sr-only explorer-match-note" hidden>Matches the file in the other pane</span>
+            <span class="sr-only explorer-match-note" hidden>Same name and size in the other pane</span>
           </span>
         </td>
         <td>${displaySize}</td>
