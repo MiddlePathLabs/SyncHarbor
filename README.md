@@ -4,26 +4,30 @@
 [![Docker Pulls](https://img.shields.io/docker/pulls/middlepathlabs/syncharbor?style=flat-square&cacheSeconds=86400&v=2)](https://hub.docker.com/r/middlepathlabs/syncharbor)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue?style=flat-square)](LICENSE)
 
-SyncHarbor is a web control panel for `lftp`. It pushes files from a local folder to an SFTP server and pulls them back down, using `lftp`'s segmented, parallel transfers, and runs those syncs on a schedule or the moment a file lands in the folder. It runs as one Docker container with a web UI for settings, live progress, logs and a two-pane file explorer.
+SyncHarbor moves files between an SFTP server and your NAS with `lftp`'s segmented, parallel transfers. Each transfer is a **job**: one folder pair on one connection, downloading or uploading, on its own cron schedule or the moment a file lands. One container runs as many jobs as you like, with or without a browser open, and a web UI shows their status, live progress, logs and a two-pane file explorer.
 
 ![The dashboard: the job list with each job's status and schedule, a download in progress, and the speed history](docs/screenshots/dashboard.png)
 
 > [!WARNING]
-> This software is provided **as is, with no warranty, and is used entirely at your own risk**. It transfers and, depending on your settings, **permanently deletes files** on both your local machine and the remote host. Test with **Dry Run Mode** first and keep backups of anything irreplaceable. Read [Security](#security) and the [Disclaimer](#disclaimer) before deploying.
+> This software is provided **as is, with no warranty, and is used entirely at your own risk**. It transfers and, depending on your settings, **permanently deletes files** on both your local machine and the remote host. Test with **Dry run mode** first and keep backups of anything irreplaceable. Read [Security](#security) and the [Disclaimer](#disclaimer) before deploying.
 
 ## Features
 
-- Push (local to remote) and pull (remote to local) syncs over SFTP, with `lftp`'s segmented downloads (`nsegment`), parallel file queues (`nfile`) and automatic reconnects.
-- Pushes the moment a file is added or changed in the push folder, or on a cron schedule; pulls on a cron schedule. The folder watcher skips files your exclude filters match, so partial downloads (`*.part`, `*.!qB`) never start a sync.
-- Several connection profiles (different hosts, credentials and sync settings), switched from the header.
-- An SSH key handshake: generate a key pair and install it on the remote host from the web UI, after which the stored password is deleted.
-- A file explorer with a local and a remote pane: push or pull one file or folder on demand, multi-select for batch push, pull and delete, sort, filter and rename. Transfers show live progress, speed and ETA, and can be paused, resumed or aborted.
-- Pause a running sync in place and resume it later, or abort it. Pausing also holds off that direction's schedule.
-- Backs off for 30 minutes after a failed sync instead of hammering a rate-limited or soft-banned host. The backoff applies only to the direction that failed, and manual syncs are never blocked.
-- Notifications to Discord, Telegram, Gotify, ntfy or any JSON webhook on sync success or failure, file explorer transfers, a cooldown starting, or a failed sign-in. Channels are set per profile, each with its own event toggles and a Test button.
+- Jobs: several download (pull) and upload (push) jobs, on one connection or several, each with its own folders, schedule, filters and behaviour. Jobs run independently, with no browser open; editing or failing one leaves the others alone.
+- Jobs **move** files: once a file has transferred, its source copy is deleted (see [Jobs](#jobs)).
+- Downloads use `lftp`'s segmented transfers (`nsegment`) and parallel file queues (`nfile`), with automatic reconnects and resumable temp files, so an interrupted download never appears under its final name.
+- Uploads on a cron schedule or the moment a file lands in the job's local folder. The folder watcher skips files your exclude filters match, so partial downloads (`*.part`, `*.!qB`) never start a run, and it stays off on NFS, which can't report other clients' changes.
+- A run queue with a per-connection limit (one run at a time by default), an optional global limit and an optional cap on ssh processes. A run whose folders overlap a running job's waits for it.
+- Storage checks before every run: the local folder must exist, be writable and have free space, and an optional sentinel file proves a network share is really mounted, so nothing is written to the disk underneath.
+- Per-connection SSH keys and confirmed host keys: generate a key pair and install it on the server from the web UI, after which the stored password is deleted.
+- A file explorer with a local and a remote pane, pointed at a job's folders: push or pull one file or folder on demand, multi-select for batch push, pull and delete, sort, filter and rename. Transfers show live progress, speed and ETA, and can be paused, resumed or aborted.
+- Pause a running job in place and resume it later, or abort it. Pausing also holds off that job's schedule.
+- Backs off for 30 minutes after a connection, sign-in or remote failure instead of hammering a rate-limited or soft-banned host. The backoff applies only to that connection's scheduled runs; starting a job by hand still works.
+- Notifications to Discord, Telegram, Gotify, ntfy or any JSON webhook on run success or failure, file explorer transfers, a cooldown starting, a stuck run, or a failed sign-in. Channels are set per connection, name the job they are about, and each has its own event toggles and a Test button.
 - One log per job, filtered down to what matters, with a one-click switch to the full `lftp` output. Passwords are masked everywhere, and a redacted download also hides host and username so a log is safe to share.
-- Bandwidth limits, always on or on a time-of-day and day-of-week schedule.
+- Bandwidth limits per job, always on or on a time-of-day and day-of-week schedule.
 - Include and exclude glob filters, true mirroring (delete on the destination), dry runs, ignore modification time, and only-missing-files.
+- Runs as your `PUID:PGID`, so files are written with the right owner from the start, NFS root squash included.
 - Password sign-in with optional two-factor codes (any authenticator app) and rate-limited attempts.
 - Installable as an app (PWA) on desktop and mobile. Runs on Unraid or any Docker host.
 
@@ -50,8 +54,8 @@ SyncHarbor is a web control panel for `lftp`. It pushes files from a local folde
    docker compose up -d
    ```
    This pulls `middlepathlabs/syncharbor:latest` from Docker Hub, built for `linux/amd64` and `linux/arm64`.
-3. Open `http://<host>:9342` from your local network. Until a password is set, the web UI only opens from the local network (see [Sign-in](#sign-in)), so set one first under **Settings → Web Security & Authentication**.
-4. Set up a connection (see [Setting it up](#setting-it-up)), run a sync with **Dry Run Mode** on, then for real.
+3. Open `http://<host>:9342` from your local network. Until a password is set, the web UI only opens from the local network (see [Sign-in](#sign-in)), so set one first under **Settings → Web security and authentication**.
+4. Set up a connection and add a job (see [Setting it up](#setting-it-up)). Run it once with **Dry run mode** on, then for real.
 
 Or with `docker run`:
 
@@ -70,14 +74,14 @@ docker run -d \
 
 The image has a Docker health check, so Unraid, Portainer, Dockge and `docker ps` show the container as healthy while the web UI answers and no sync is stuck (see [Stuck syncs](#stuck-syncs)).
 
-**Optional: process limit.** Nothing extra is needed for the app to work. The app already prevents syncs from piling up on its own. If you want a hard cap as well, set `pids_limit` (compose) or `--pids-limit` (Unraid **Extra Parameters**). Each sync direction runs about **Segments × Parallel Files** ssh processes (32 with the defaults), so keep the limit at least twice that plus about 30, for example 256.
+**Optional: process limit.** Nothing extra is needed for the app to work: runs queue instead of piling up, and `sshProcessCap` (see [Several jobs at once](#several-jobs-at-once)) bounds the ssh processes of all running jobs together. If you want a hard cap as well, set `pids_limit` (compose) or `--pids-limit` (Unraid **Extra Parameters**). Each running job holds about **Segments × Parallel files** ssh processes (32 with the defaults), so allow that for each job that may run at once, plus about 30, for example 256 for a few jobs.
 
 **Updating:** `docker compose pull && docker compose up -d` (or your manager's update button). The `/config` folder carries over.
 
 ### Building from source
 
 ```bash
-git clone https://github.com/MiddlePathLabs/SyncHarbor.git && cd syncharbor
+git clone https://github.com/MiddlePathLabs/SyncHarbor.git && cd SyncHarbor
 docker build -t middlepathlabs/syncharbor:latest .
 docker compose up -d
 ```
@@ -87,8 +91,10 @@ docker compose up -d
 | Container path | Example host path | What it holds |
 | :--- | :--- | :--- |
 | `/config` | `/mnt/user/appdata/syncharbor` | `config.json`, each connection's SSH key and known host keys (`ssh/<connection>/`), transfer history and each job's log (`logs/<job>.log`). |
-| `/local-push` | `/mnt/user/share/upload` | Files placed here are pushed to the remote host. |
-| `/local-pull` | `/mnt/user/share/download` | Files pulled from the remote host land here. |
+| `/local-push` | `/mnt/user/share/upload` | The local folders of upload jobs, for example `/local-push/outbox`. |
+| `/local-pull` | `/mnt/user/share/download` | The local folders of download jobs, for example `/local-pull/Movies`. |
+
+A job's local folder has to sit under one of these two roots, and the app refuses anything that would escape them through `..` or a symlink. To use other container paths, list them in `allowedLocalRoots` in `config.json` (see [Unraid and NFS storage](docs/UNRAID_NFS.md)).
 
 For NFS-backed folders, read [Unraid and NFS storage](docs/UNRAID_NFS.md) before configuring mount order, bind propagation, or ownership.
 
@@ -98,6 +104,8 @@ For NFS-backed folders, read [Unraid and NFS storage](docs/UNRAID_NFS.md) before
 | :--- | :--- | :--- |
 | `PORT` | `9342` | Port the web UI listens on inside the container. |
 | `CONFIG_DIR` | `/config` | Where settings, keys, history and logs are kept. |
+| `PUID` / `PGID` | `99` / `100` | The numeric user and group the app, `lftp` and `ssh` run as, so new files get this owner. `99:100` is Unraid's `nobody:users`; on NFS, set the export's owner. |
+| `UMASK` | `002` | Permissions for new files and folders: `002` gives `664` and `775`. |
 | `TRUST_PROXY` | `loopback, linklocal, uniquelocal` | Which reverse proxies may set `X-Forwarded-For` and `X-Forwarded-Proto`. See [Reverse proxy](#reverse-proxy). |
 | `ALLOWED_HOSTS` | *(empty)* | Without a password, the web UI only answers to IP addresses, `localhost`, single-label names (`tower`) and `.local`, `.lan`, `.home.arpa` or `.internal` names, which keeps a DNS rebinding page out. List any other names you open it by, comma-separated; `.example.com` allows every name under it. |
 | `ALLOW_REMOTE_WITHOUT_AUTH` | `false` | `true` lets the web UI open from outside the local network without a password. Only for setups where something in front of it already handles sign-in. |
@@ -105,41 +113,65 @@ For NFS-backed folders, read [Unraid and NFS storage](docs/UNRAID_NFS.md) before
 
 ## Setting it up
 
-Open **Settings**. Everything is saved per connection profile when you press **Save Config**, which also starts the schedules.
+A **connection** is a server and how to sign in to it; a **job** is one folder pair on a connection. Connections are set under **Settings** and saved with **Save settings**. Jobs are added with **Add job** on the dashboard and saved in the job editor; saving a job restarts that job's schedule and nothing else.
 
 ### Connection
 
-- **Host**, **Port** (usually `22`) and **Login** of the SFTP server.
+- **Host IP or domain**, **SFTP port** (usually `22`) and **Username** of the SFTP server.
 - **Password**, which you only need until the SSH key is installed (next step).
-- **Test Connection** checks the details without saving them, and says so when the connection's host key has not been confirmed yet.
+- **Parallel files**, **Segments per file** and **Min chunk**, shared by the connection's jobs; see [Transfer tuning](#transfer-tuning-filters-and-limits).
+- **Test connection** checks the details without saving them, and says so when the connection's host key has not been confirmed yet.
 
 ### SSH key (recommended)
 
 An SSH key means no password is stored at all. Every connection has its own key and its own record of the host key it trusts, in `ssh/<connection>/` under `/config`.
 
-1. Select the connection and press **Generate Key-Pair**. This creates an Ed25519 key pair for that connection alone, saved as `/config/ssh/<connection>/id_rsa` and `id_rsa.pub`.
-2. With host, login and password filled in, press **Authorize on Remote Host**. The app signs in with the password, adds the public key to the remote `~/.ssh/authorized_keys` (keeping what's there), and sets it to `600`.
+1. Select the connection and press **Generate key pair**. This creates an Ed25519 key pair for that connection alone, saved as `/config/ssh/<connection>/id_rsa` and `id_rsa.pub`.
+2. With host, username and password filled in, press **Authorize on remote host**. The app signs in with the password, adds the public key to the remote `~/.ssh/authorized_keys` (keeping what's there), and sets it to `600`.
 3. Once that succeeds the password is deleted from the config, and every connection after that uses the key.
 
 The same SSH panel shows the server's host key and its fingerprint: press **Check host key** to ask the server what it presents now, compare the fingerprint with the server's own (`ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` on it) or with one your provider publishes, then press **Confirm this host key**. Until a key is confirmed, runs and explorer transfers on that connection are refused, and a key that changes afterwards is refused and reported - for a password login exactly as for a key login. See [Troubleshooting](#troubleshooting) if your provider moves you to a new server.
 
-### Push and pull
+### Jobs
 
-- **Push**: the remote folder that files from `/local-push` go to. Turn on **Enable Real-time Upload** to push as soon as something changes, and/or a **Cron Schedule** (for example `*/30 * * * *`, every 30 minutes) for regular sweeps.
-- **Pull**: the remote folder to fetch from into `/local-pull`, with its own cron schedule (for example `0 2 * * *`, daily at 2:00).
+- **Direction**: **Download** (remote to local) or **Upload** (local to remote). It is fixed once the job exists.
+- **Folders**: the remote folder on the server and the local folder in the container, under `/local-pull` or `/local-push`.
+- **Triggers**: **Job enabled** is the master switch. **Run on a schedule** takes a cron expression (for example `*/30 * * * *`, every 30 minutes, or `0 2 * * *`, daily at 2:00). An upload job can also **Run when files appear** in its local folder.
+- **Run now**, **Pause**, **Abort**, **Edit** and **Delete** are on each job's row in the Jobs list, with its status, next run and last result.
+
+Jobs **move** files. A download renames the remote folder to `<folder>_lftp` while it runs, deletes each remote file once it is safely downloaded, and puts back anything left over when it ends; an upload deletes each local file once it is uploaded. If the container stops mid-run, the next start puts the stranded files back and records the run as interrupted. A job can instead **copy** (leave the source alone) by setting `"transferMode": "copy"` on it in `config.json`; the job editor does not offer that choice yet.
+
+Before every run the app checks the local folder: it must exist, be writable and have free space, and when its root has a sentinel file configured, that file must be there. A missing network share therefore blocks the run instead of filling the disk underneath. A remote listing that fails, or that changes while it is read, never leads to a delete or a move.
+
+### Several jobs at once
+
+Each job runs one run at a time. By default, one run per connection runs at once and the rest wait in a queue, first in, first out. A run whose remote or local folder equals, contains or sits inside a running job's (the remote `_lftp` folder included) also waits. These limits are set in `config.json`, next to the connections and jobs:
+
+| Setting | Default | What it limits |
+| :--- | :--- | :--- |
+| `perConnectionRunLimit` | `1` | Runs at once on one connection. |
+| `globalRunLimit` | `0` (no limit) | Runs at once in the whole container. |
+| `sshProcessCap` | `0` (no limit) | ssh processes of all running jobs together, each run counting **Segments per file** × **Parallel files**. |
+
+Stop the container before editing `config.json`: the app keeps its settings in memory and writes them back on every change. A job's speed limit is divided by the number of runs transferring when it starts, its own included, so jobs running together stay near one limit instead of each taking all of it. Each job's speed is reported on its own.
 
 ### Transfer tuning, filters and limits
 
-- **Parallel Files** (`nfile`): how many files transfer at once.
-- **Segments per File** (`nsegment`): connections per file. `8` or `16` helps on high-latency links. Only downloads (pull) are split; lftp uploads each file over one connection, so raise **Parallel Files** to speed up pushes.
-- **Min Chunk (MB)** (`minchunk`): the smallest piece a file is split into.
-- **Bandwidth limits**: download and upload caps in KB/s, always on or within a time window on chosen days.
+On the connection:
+
+- **Parallel files** (`nfile`): how many files transfer at once.
+- **Segments per file** (`nsegment`): connections per file. `8` or `16` helps on high-latency links. Only downloads are split; lftp uploads each file over one connection, so raise **Parallel files** to speed up uploads.
+- **Min chunk (MB)** (`minchunk`): the smallest piece a file is split into.
+
+On each job:
+
+- **Speed limit**: download and upload caps in KB/s, always on or within a time window on chosen days.
 - **Filters**: comma-separated globs to exclude (`*.tmp, Thumbs.db`) or to include only (`*.mkv, *.mp4`).
-- **Mirror options**: **Delete Target Files** (true mirroring), **Dry Run Mode** (log what would happen, change nothing), **Ignore Modification Time** (compare by name and size) and **Only Sync Missing Files** (never overwrite).
+- **Behaviour**: **Delete target files** (true mirroring; off by default), **Dry run mode** (log what would happen and change nothing on either side: no rename, no ownership change, no deletes), **Ignore modification time** (compare by name and size), **Only sync missing files** (never overwrite) and **Fix ownership after sync** (a recursive `chown` to `PUID:PGID` after each run; rarely needed now that the app runs as that user, and skipped where it can't work, such as root-squashed NFS).
 
 ### Notifications
 
-Under **Settings → Notification Channels**, press **Add Channel**:
+Notification channels belong to a connection. Under **Settings → Notification channels**, press **Add channel**:
 
 | Type | What you need |
 | :--- | :--- |
@@ -149,7 +181,7 @@ Under **Settings → Notification Channels**, press **Add Channel**:
 | ntfy | Your server URL (for example `https://ntfy.sh`) and a topic |
 | Custom webhook | Any URL that accepts a JSON `POST` |
 
-Each channel picks its events: **Sync Success**, **Sync Failure**, **Explorer Transfer**, **Explorer Failure**, **Cooldown Activated** and **Auth Alert** (a failed sign-in). A sync that transferred nothing sends nothing, so routine sweeps stay quiet. Delivery results are written to that job's log as `[Notifications] ...`; one that belongs to no job (a sign-in alert) goes to the app log.
+Each channel picks its events: **Sync Success**, **Sync Failure**, **Explorer Transfer**, **Explorer Failure**, **Cooldown Activated**, **Sync Stuck** and **Auth Alert** (a failed sign-in). Every message names the job it is about. A run that transferred nothing sends nothing, so routine sweeps stay quiet. Delivery results are written to that job's log as `[Notifications] ...`; one that belongs to no job (a sign-in alert) goes to the app log.
 
 ## Security
 
@@ -157,7 +189,7 @@ This app holds the credentials of a remote server and can delete files on both e
 
 ### Sign-in
 
-Web authentication is set under **Settings → Web Security & Authentication**: a username, a password of at least 8 characters, and optionally two-factor codes from any authenticator app.
+Web authentication is set under **Settings → Web security and authentication**: a username, a password of at least 8 characters, and optionally two-factor codes from any authenticator app.
 
 Until a password is set, the web UI only opens for browsers on your local network that connect to it directly (private and Tailscale addresses). A request through a reverse proxy, or from a public address, gets a page saying to set a password first. So does a request under a host name an outside site could control (anything but an IP address, `localhost`, a single-label name or a `.local`, `.lan`, `.home.arpa` or `.internal` name, unless `ALLOWED_HOSTS` lists it): that is how a malicious web page would reach the app through DNS rebinding. If something in front of the app already handles sign-in (Authelia, Cloudflare Access and the like) and you want to keep the app's own sign-in off, set `ALLOW_REMOTE_WITHOUT_AUTH=true`.
 
@@ -187,7 +219,7 @@ At startup the app copies each connection's `id_rsa` and `known_hosts` into `/tm
 
 ### Good to know
 
-- Saved secrets (SFTP password, two-factor secret, webhook URLs, bot and app tokens, ntfy topics) are never sent to the browser. A saved one shows as `••••••••`: leave it to keep it, type over it to change it, clear it to remove it. **Test Connection**, **Authorize on Remote Host** and a channel's **Test** use the saved value, but a saved password is only ever sent to the host it was saved for.
+- Saved secrets (SFTP password, two-factor secret, webhook URLs, bot and app tokens, ntfy topics) are never sent to the browser. A saved one shows as `••••••••`: leave it to keep it, type over it to change it, clear it to remove it. **Test connection**, **Authorize on remote host** and a channel's **Test** use the saved value, but a saved password is only ever sent to the host it was saved for.
 - Requests that change something are refused when the browser says they come from another site, so a web page you visit can't act on the app through your browser.
 - Every page carries a strict Content-Security-Policy and no-framing and no-sniffing headers. All scripts and fonts are served by the app itself, so the browser contacts nothing else.
 - Passwords are masked in every log. Host and username aren't, since you need them to troubleshoot; use **Download Redacted Log** (the shield icon in Live Logs) before sharing a log.
@@ -195,7 +227,7 @@ At startup the app copies each connection's `id_rsa` and `known_hosts` into `/tm
 
 ## Troubleshooting
 
-**"Web authentication is off, so SyncHarbor only opens from your local network."** Open it by its LAN address (for example `http://192.168.1.10:9342`), set a password under **Settings → Web Security & Authentication**, and then it opens through your reverse proxy too. See [Sign-in](#sign-in).
+**"Web authentication is off, so SyncHarbor only opens from your local network."** Open it by its LAN address (for example `http://192.168.1.10:9342`), set a password under **Settings → Web security and authentication**, and then it opens through your reverse proxy too. See [Sign-in](#sign-in).
 
 **"Cross-site request refused."** The browser said the request came from a different address than the app's. Behind a reverse proxy this means the proxy changes the `Host` header; make it keep the original one or send `X-Forwarded-Host`.
 
@@ -205,39 +237,33 @@ At startup the app copies each connection's `id_rsa` and `known_hosts` into `/tm
 
 **Locked out (lost password or authenticator).** Stop the container, set `"authEnabled": false` in `/config/config.json`, start it again, and open it from your local network to set a new password.
 
-**A sync reports a 30-minute cooldown.** The last sync on that connection failed, so automatic retries are paused to avoid hammering the host. The job's log says why; jobs on other connections are unaffected. Manual syncs still run.
+**A job reports a 30-minute cooldown.** A run on that connection could not connect, sign in or read the remote folder, so its scheduled runs are paused to avoid hammering the host. The job's log says why; jobs on other connections are unaffected, and starting a job by hand still works. After repeated failures without a success, scheduled runs stop until a job on that connection is started by hand.
 
 ### Stuck syncs
 
-Only one push and one pull run at a time. A sync counts as running until every lftp and ssh process it started has exited, including one lftp moved to the background, so a scheduled or watcher-triggered start while the last one is still alive is skipped and logged as **"Previous pull sync is still running, skipping"**. Nothing is killed to make room for it.
+Each job runs one run at a time. A run counts as running until every lftp and ssh process it started has exited, including its after-run cleanup, so a trigger for a job that is still busy is skipped and logged as **"Sync already in progress. Skipping..."**, and a run asked for while the last one is still cleaning up waits in the queue. Nothing is killed to make room for it.
 
-A sync still running after `SYNC_MAX_RUNTIME_MINUTES` (4 hours by default) is stopped. If a process survives even `SIGKILL` because it is stuck waiting on storage (state `D` in `ps`, usually a hung disk or ZFS pool), that direction is marked **wedged**:
+A run still going after `SYNC_MAX_RUNTIME_MINUTES` (4 hours by default) is stopped. If a process survives even `SIGKILL` because it is stuck waiting on storage (state `D` in `ps`, usually a hung disk, ZFS pool or hard NFS mount whose server is gone), that run is marked **wedged**:
 
 - A red banner shows on the dashboard, and channels subscribed to **Sync Stuck** get a notification (on by default for channels that get **Sync Failure**).
-- All scheduled and watcher-triggered syncs stop, and the push folder watcher is turned off.
-- The container's health check reports **unhealthy**. It also does when more than one lftp of the same direction is alive, or ssh processes outlive their lftp.
+- Scheduled and watcher-triggered runs stop for the jobs that share the wedged run's connection or its local filesystem. Jobs on other connections and other storage keep running.
+- The container's health check reports **unhealthy**. It also does when more than one lftp of one run is alive, or a run's ssh processes outlive its lftp.
 - Everything resumes by itself once the stuck process is gone. **Reset** on the banner resumes it straight away, leaving the stuck process where it is; only do that once the storage is healthy again.
 
-A process in state `D` can't be killed by the app or by restarting the container; it ends when the storage it's waiting on responds, or when the host reboots. Check the host (`dmesg`, `zpool status`) rather than the app.
+A process in state `D` can't be killed by the app or by restarting the container; it ends when the storage it's waiting on responds, or when the host reboots. Check the host (`dmesg`, `zpool status`, the NFS server) rather than the app.
 
 ## Development
 
-The server is `server.js` (Node 24, Express, `ws`); the web UI is plain HTML, CSS and JavaScript in `public/`, with Chart.js, Lucide, qrcode-generator and the fonts vendored in `public/vendor/`. Dependencies are managed with pnpm.
+The server is `server.js` with its modules in `lib/` (Node 24, Express, `ws`); the web UI is plain HTML, CSS and JavaScript in `public/`, with Chart.js, Lucide, qrcode-generator and the fonts vendored in `public/vendor/`. Dependencies are managed with pnpm.
 
 ```bash
 pnpm install
 CONFIG_DIR=./config-local node server.js   # http://localhost:9342
 ```
 
-`lftp`, `ssh` and `script` (util-linux) must be installed to run transfers outside Docker. `pnpm test` runs the integration suite in [test/integration](test/integration/README.md): it builds the image and drives it against a real SFTP server and a root-squashed NFS export, and needs nothing but Docker. Pull requests run a syntax check, a dependency audit, a Docker build with a smoke test, and that suite. See [CONTRIBUTING.md](CONTRIBUTING.md).
+`lftp`, `ssh` and `script` (util-linux) must be installed to run transfers outside Docker. `pnpm test` runs the unit tests in `test/unit`, then the integration suite in [test/integration](test/integration/README.md), which builds the image and drives it against a real SFTP server and a root-squashed NFS export, several suites at a time. It needs nothing but Docker. Pull requests run a syntax check, a dependency audit, a Docker build with a smoke test, and that suite. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## Roadmap
-
-What's next, roughly in build order:
-
-- **Media server and automation integrations (2.6.0):** library rescans on Plex, Jellyfin, Emby, Sonarr and Radarr after a pull, and optional post-sync scripts.
-- **SQLite history and analytics (2.7.0):** per-file transfer history and 7-day to 1-year charts with activity heatmaps.
-- **Remote health diagnostics (2.8.0):** remote disk space and per-profile latency.
+## Changes and ideas
 
 What changed in each release is in [CHANGELOG.md](CHANGELOG.md). Ideas and requests are welcome in [Issues](https://github.com/MiddlePathLabs/SyncHarbor/issues).
 
@@ -248,7 +274,7 @@ What changed in each release is in [CHANGELOG.md](CHANGELOG.md). Ideas and reque
 In plain terms:
 
 - **You use this software entirely at your own risk.** The author and contributors accept no responsibility or liability for any data loss, corrupted or deleted files, service interruption, exposed credentials, security incidents, bandwidth or storage costs, remote-host account suspensions or bans, or any other damages arising from the use or misuse of this software.
-- **This tool deletes files.** Options like *Delete Target Files* (`--delete`), the push sync's remove-source-after-upload behavior, and the file explorer's delete actions permanently remove data on your local machine and/or remote host. **Test with Dry Run Mode enabled first**, and keep independent backups of anything you cannot afford to lose.
+- **This tool deletes files.** Jobs move files by default, deleting each source file once it has transferred, in both directions. Options like *Delete target files* (`--delete`) and the file explorer's delete actions permanently remove data on your local machine and/or remote host. **Test with Dry run mode enabled first**, and keep independent backups of anything you cannot afford to lose.
 - **Verify your configuration before running it against real data.** Misconfigured source/destination directories, filters, or mirror flags can delete or overwrite far more than intended. The author cannot recover data lost this way.
 - **You are responsible for your own deployment security**: network exposure, authentication, TLS, reverse-proxy configuration, credential hygiene, and access to the `/config` volume. See [Security](#security) above.
 - **You are responsible for complying with the terms of service** of any remote host, seedbox, or provider you connect to, and with all applicable laws regarding the content you transfer.

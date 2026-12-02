@@ -2,14 +2,15 @@
 
 [![Docker Image Version](https://img.shields.io/docker/v/middlepathlabs/syncharbor/latest?style=flat-square&cacheSeconds=86400&v=3)](https://hub.docker.com/r/middlepathlabs/syncharbor)
 [![Docker Pulls](https://img.shields.io/docker/pulls/middlepathlabs/syncharbor?style=flat-square&cacheSeconds=86400&v=2)](https://hub.docker.com/r/middlepathlabs/syncharbor)
-[![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue?style=flat-square)](https://github.com/MiddlePathLabs/SyncHarbor/blob/production/LICENSE)
+[![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue?style=flat-square)](https://github.com/MiddlePathLabs/SyncHarbor/blob/main/LICENSE)
 
-A web control panel for `lftp`: push files from a local folder to an SFTP server and pull them back down with `lftp`'s segmented, parallel transfers, on a schedule or the moment a file lands in the folder.
+Scheduled SFTP move and copy jobs between a remote server and your NAS, with `lftp`'s segmented, parallel transfers. Each job is one folder pair on one connection, on its own schedule or the moment a file lands, and one container runs as many as you like.
 
 [**Full documentation, screenshots and source on GitHub →**](https://github.com/MiddlePathLabs/SyncHarbor)
 
-- Push and pull syncs over SFTP, on cron schedules or as soon as the push folder changes.
-- Several connection profiles, and an SSH key handshake so no password needs to be stored.
+- Download and upload jobs over SFTP, on cron schedules or as soon as a job's local folder changes. Jobs move files by default: each source file is deleted once it has transferred.
+- A run queue with per-connection and global limits, overlap protection, and storage checks that keep a missing NAS share from filling the disk underneath.
+- Several connections, each with its own SSH key and confirmed host key, so no password needs to be stored.
 - A two-pane file explorer with per-item and batch transfers, live progress, pause, resume and abort.
 - Notifications to Discord, Telegram, Gotify, ntfy or any webhook.
 - Bandwidth limits, include and exclude filters, dry runs and true mirroring.
@@ -40,6 +41,8 @@ Run `docker compose up -d`, open `http://<host>:9342` from your local network an
 | :--- | :--- | :--- |
 | `PORT` | `9342` | Web UI port inside the container. |
 | `CONFIG_DIR` | `/config` | Where settings, keys, history and logs are kept. |
+| `PUID` / `PGID` | `99` / `100` | The numeric user and group transfers run as; on NFS, the export's owner. |
+| `UMASK` | `002` | Permissions for new files and folders. |
 | `TRUST_PROXY` | `loopback, linklocal, uniquelocal` | Which reverse proxies may set `X-Forwarded-*` headers. |
 | `ALLOWED_HOSTS` | *(empty)* | Host names, beyond IP addresses and local names, the UI answers to without a password. |
 | `ALLOW_REMOTE_WITHOUT_AUTH` | `false` | Let it open from outside the local network without a password (only when sign-in happens in front of it). |
