@@ -5,6 +5,10 @@ const {
   escapeLftpArg,
   sanitizeLftpHost,
   hostKeyOptions,
+  isFtps,
+  connectionProtocol,
+  defaultPortFor,
+  connectLines,
   throttleLimitBytes,
   isThrottleActive,
   reconcileProbeScript,
@@ -20,7 +24,7 @@ const {
 const { planReconciliation, parseReconcileProbe } = require('./lib/reconcile');
 const { createConfigStore, deepFreeze } = require('./lib/config');
 const {
-  migrateConfig, migrateConfigFile, jobRunConfig, deriveJobEnabled
+  migrateConfig, migrateConfigFile, jobRunConfig, deriveJobEnabled, normalizeJobName
 } = require('./lib/migrate');
 const { nextCronDate } = require('./lib/cron-next');
 const {
@@ -514,7 +518,11 @@ const runner = createRunner({
   logLine, broadcast, dispatchNotification,
   history, getAverageSpeed30Days,
   scriptInputs, logThrottleIfActive, sendLftpScriptToPty, sshFor,
-  checkHostKey: (config) => hostKeyReport(config, config && config.connectionId),
+  // An FTPS connection has no SSH host key to settle; its TLS certificate is
+  // checked by lftp itself when it logs in. null lets the run go ahead.
+  checkHostKey: (config) => (config && isFtps(config.protocol)
+    ? Promise.resolve(null)
+    : hostKeyReport(config, config && config.connectionId)),
   hostKeyBlockDetail,
   lftpPtyArgsFor, lftpBinFor, beginRunTag, endRunTag,
   parseProgressLine: explorer.parseProgressLine, updateActiveTransfer: explorer.updateActiveTransfer,
@@ -904,14 +912,20 @@ function sharedThrottleBytes(bytes) {
 // decided here so the [Throttle] log line and the script agree.
 function scriptInputs(run, config) {
   const connectionSsh = sshFor(config);
+  const protocol = connectionProtocol(config.protocol);
+  const ftps = isFtps(protocol);
   return {
+    protocol,
+    // An FTPS login is password-only: an SSH key the connection still holds
+    // from an SFTP past is not offered, and no "dummy" password stands in.
+    verifyCertificate: config.ftpsVerifyCertificate !== false,
     sshBin: sshBinFor(run),
-    key: connectionSsh.hasKey ? { keyPath: connectionSsh.keyPath } : null,
+    key: !ftps && connectionSsh.hasKey ? { keyPath: connectionSsh.keyPath } : null,
     knownHosts: connectionSsh.knownHosts,
     sshTransferOpts: LFTP_SSH_TRANSFER_OPTS,
     sftpSettings: LFTP_SFTP_TRANSFER_SETTINGS,
     host: config.host,
-    port: parseInt(config.port, 10) || 22,
+    port: parseInt(config.port, 10) || defaultPortFor(protocol),
     login: config.login,
     // A password that names a file is read here, so the file's content is what
     // lftp is offered and what the log masking knows about (4.2). A file that
@@ -2270,6 +2284,10 @@ app.post('/api/ssh/authorize', async (req, res) => {
   if (!host || !login || !req.body.pass) {
     return res.status(400).json({ error: 'Host, login, and password are required to authorize the SSH key.' });
   }
+  const storedForAuthorize = connectionByIdOf(connectionId);
+  if (isFtps(req.body.protocol) || (storedForAuthorize && isFtps(storedForAuthorize.protocol))) {
+    return res.status(400).json({ error: 'SSH keys are for SFTP connections. An FTPS connection logs in with its password.' });
+  }
   const pass = resolveMaskedPassword(req.body.pass, host, login);
   if (!pass) {
     return res.status(400).json({ error: 'No stored password found for this connection. Enter the password to authorize the SSH key.' });
@@ -2559,6 +2577,14 @@ app.post('/api/config', async (req, res) => {
   if (newConfig.jobs !== undefined && !Array.isArray(newConfig.jobs)) {
     return res.status(400).json({ error: 'jobs must be an array' });
   }
+  // The protocol is 'sftp' or 'ftps' and nothing else, and certificate
+  // verification is a boolean that defaults to on: whatever a client posts,
+  // the store only ever holds the two shapes the script builders read.
+  for (const connection of newConfig.connections || []) {
+    if (!connection || typeof connection !== 'object') continue;
+    connection.protocol = connectionProtocol(connection.protocol);
+    connection.ftpsVerifyCertificate = connection.ftpsVerifyCertificate !== false;
+  }
   const connectionIds = new Set((newConfig.connections || []).map((c) => c && c.id).filter(Boolean));
   const jobIds = new Set();
   for (const job of newConfig.jobs || []) {
@@ -2569,6 +2595,9 @@ app.post('/api/config', async (req, res) => {
       return res.status(400).json({ error: `Duplicate job id "${job.id}".` });
     }
     jobIds.add(job.id);
+    // A job's name is an optional label; an empty one is no name at all.
+    const jobName = normalizeJobName(job.name);
+    if (jobName) job.name = jobName; else delete job.name;
     if (job.direction !== 'push' && job.direction !== 'pull') {
       return res.status(400).json({ error: `Job "${job.id}" has no direction (push or pull).` });
     }
@@ -2689,6 +2718,59 @@ function connectionForTest(connectionId, host, login) {
   return connections.find((c) => c && c.host === host && c.login === login) || null;
 }
 
+// The connection test of an FTPS connection: one explicit-TLS login and a
+// listing. There is no host key to settle; lftp refuses a certificate it
+// cannot verify unless the connection turned verification off, and refuses a
+// server that does not offer AUTH TLS (ssl-force), so a pass here means the
+// credentials crossed an encrypted channel.
+function testFtpsConnection(res, { host, port, login, pass, verifyCertificate }) {
+  const passVal = pass ? escapeLftpArg(pass) : '';
+  const testProcess = spawn('lftp');
+  let resolved = false;
+  const finish = (body) => {
+    if (resolved) return;
+    resolved = true;
+    clearTimeout(timeoutId);
+    res.json(body);
+  };
+  const timeoutId = setTimeout(() => {
+    testProcess.kill('SIGKILL');
+    finish({ success: false, error: 'Connection timed out (10s)' });
+  }, 10000);
+  testProcess.on('error', (err) => finish({ success: false, error: `Failed to spawn connection test: ${err.message}` }));
+
+  let cmd = connectLines({ protocol: 'ftps', verifyCertificate, host, port, login }, passVal, '');
+  cmd += 'set net:timeout 5\n';
+  cmd += 'set net:max-retries 1\n';
+  cmd += 'ls; quit\n';
+
+  let output = '';
+  testProcess.stdout.on('data', (data) => { output += data.toString(); });
+  testProcess.stderr.on('data', (data) => { output += data.toString(); });
+  testProcess.on('close', (code) => {
+    if (code === 0) {
+      return finish({
+        success: true,
+        message: verifyCertificate
+          ? 'FTPS connection successful (explicit TLS, certificate verified).'
+          : 'FTPS connection successful (explicit TLS). The certificate was not verified.'
+      });
+    }
+    const errMsg = (output || `Failed with exit code ${code}`).trim();
+    finish({ success: false, error: maskSecrets(errMsg, [passVal, pass]) });
+  });
+
+  if (testProcess.stdin) {
+    testProcess.stdin.on('error', (err) => console.error('testProcess stdin error:', err));
+    try {
+      testProcess.stdin.write(cmd);
+      testProcess.stdin.end();
+    } catch (e) {
+      console.error('Error writing to testProcess stdin:', e);
+    }
+  }
+}
+
 // The connection test the editor's button calls (4.1). It logs in once through
 // lftp and reports what happened. A saved connection is tested with its own key
 // and its own known_hosts, and its host key has to be settled first: an
@@ -2703,8 +2785,16 @@ app.post('/api/test-connection', async (req, res) => {
   const connectionId = typeof req.body.connectionId === 'string' ? req.body.connectionId : '';
 
   const hostVal = sanitizeLftpHost(host);
-  const portVal = parseInt(port, 10) || 22;
+  const protocol = connectionProtocol(req.body.protocol);
+  const portVal = parseInt(port, 10) || defaultPortFor(protocol);
   const loginVal = escapeLftpArg(login);
+
+  if (isFtps(protocol)) {
+    return testFtpsConnection(res, {
+      host: hostVal, port: portVal, login, pass,
+      verifyCertificate: req.body.ftpsVerifyCertificate !== false
+    });
+  }
 
   const connection = connectionForTest(connectionId, host, login);
   let connectionSsh;

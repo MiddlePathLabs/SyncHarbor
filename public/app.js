@@ -300,11 +300,11 @@ function renderRunGuardBanner() {
     const label = state.direction === 'push' ? 'Upload' : 'Download';
     if (state.wedged) {
       wedged = true;
-      title = `${label} job ${state.id} is wedged`;
+      title = `${label} job ${jobDisplayNameById(state.id)} is wedged`;
       body = `${state.wedged.detail} would not stop, even with SIGKILL. It is stuck waiting on storage (state D), which usually means the disk or pool under it is hung. ` +
         `The jobs that share its connection or its local filesystem are halted. They resume by themselves once that process is gone. Reset only if you know the storage is healthy again.`;
     } else if (state.overdue) {
-      title = `${label} job ${state.id} went over its ${maxRuntime}-minute limit`;
+      title = `${label} job ${jobDisplayNameById(state.id)} went over its ${maxRuntime}-minute limit`;
       body = 'It is being stopped. If it will not stop, it will be marked as wedged.';
     } else {
       continue;
@@ -332,7 +332,7 @@ function renderRunGuardBanner() {
 
 async function resetRunGuard(jobId, label) {
   const ok = await showAppConfirm(
-    `Allow new runs of job ${jobId} while the stuck processes are still there? They are left alone, not killed. If the storage is still hung, the next run can get stuck as well.`,
+    `Allow new runs of job ${jobDisplayNameById(jobId)} while the stuck processes are still there? They are left alone, not killed. If the storage is still hung, the next run can get stuck as well.`,
     { danger: true }
   );
   if (!ok) return;
@@ -344,7 +344,7 @@ async function resetRunGuard(jobId, label) {
       return;
     }
     lastGuardSnapshot = data.runGuard;
-    showToast(`New runs of job ${jobId} can start again.`, 'success');
+    showToast(`New runs of job ${jobDisplayNameById(jobId)} can start again.`, 'success');
   } catch (err) {
     showToast(`Could not reset: ${err.message}`, 'error');
   }
@@ -637,7 +637,7 @@ function renderJobs() {
         <td class="job-identity">
           <div class="job-name">
             <i data-lucide="${dirIcon}" class="job-direction-icon ${job.direction}"></i>
-            <span class="job-id">${escapeHtml(job.id)}</span>
+            <span class="job-id" title="Job ID: ${escapeHtml(job.id)}">${escapeHtml(jobDisplayName(job))}</span>
           </div>
           <div class="job-route">${escapeHtml(dirLabel)} · ${escapeHtml(connection ? connection.name || connection.id : 'no connection')}</div>
           <div class="job-folders" title="${escapeHtml(folders.remote)} → ${escapeHtml(folders.local)}">${escapeHtml(folders.remote)} <span class="route" aria-hidden="true"><span class="route-head"></span></span> ${escapeHtml(folders.local)}</div>
@@ -681,11 +681,11 @@ function wireJobRowActions() {
         const res = await fetch(`/api/sync/start/${encodeURIComponent(jobId)}`, { method: 'POST' });
         if (!res.ok) {
           const err = await res.json().catch(() => ({}));
-          showToast(`Error starting job ${jobId}: ${err.error || res.status}`, 'error');
+          showToast(`Error starting job ${jobDisplayNameById(jobId)}: ${err.error || res.status}`, 'error');
         }
       } catch (err) {
         console.error('Error starting job:', err);
-        showToast(`Error starting job ${jobId}: ${err.message}`, 'error');
+        showToast(`Error starting job ${jobDisplayNameById(jobId)}: ${err.message}`, 'error');
       }
     });
   });
@@ -699,11 +699,11 @@ function wireJobRowActions() {
         const res = await fetch(`/api/sync/${action}/${encodeURIComponent(jobId)}`, { method: 'POST' });
         if (!res.ok) {
           const err = await res.json().catch(() => ({}));
-          showToast(`Error ${action === 'pause' ? 'pausing' : 'resuming'} job ${jobId}: ${err.error || res.status}`, 'error');
+          showToast(`Error ${action === 'pause' ? 'pausing' : 'resuming'} job ${jobDisplayNameById(jobId)}: ${err.error || res.status}`, 'error');
         }
       } catch (err) {
         console.error(`Error ${action} job:`, err);
-        showToast(`Error ${action === 'pause' ? 'pausing' : 'resuming'} job ${jobId}: ${err.message}`, 'error');
+        showToast(`Error ${action === 'pause' ? 'pausing' : 'resuming'} job ${jobDisplayNameById(jobId)}: ${err.message}`, 'error');
       }
     });
   });
@@ -711,16 +711,16 @@ function wireJobRowActions() {
   document.querySelectorAll('.btn-job-abort').forEach(btn => {
     btn.addEventListener('click', async () => {
       const jobId = btn.getAttribute('data-job-id');
-      if (!await showAppConfirm(`Are you sure you want to abort the run of job ${jobId}?`, { danger: true })) return;
+      if (!await showAppConfirm(`Are you sure you want to abort the run of job ${jobDisplayNameById(jobId)}?`, { danger: true })) return;
       try {
         const res = await fetch(`/api/sync/stop/${encodeURIComponent(jobId)}`, { method: 'POST' });
         if (!res.ok) {
           const err = await res.json().catch(() => ({}));
-          showToast(`Error aborting job ${jobId}: ${err.error || res.status}`, 'error');
+          showToast(`Error aborting job ${jobDisplayNameById(jobId)}: ${err.error || res.status}`, 'error');
         }
       } catch (err) {
         console.error('Error aborting job:', err);
-        showToast(`Error aborting job ${jobId}: ${err.message}`, 'error');
+        showToast(`Error aborting job ${jobDisplayNameById(jobId)}: ${err.message}`, 'error');
       }
     });
   });
@@ -732,7 +732,7 @@ function wireJobRowActions() {
   document.querySelectorAll('.btn-job-delete').forEach(btn => {
     btn.addEventListener('click', async () => {
       const jobId = btn.getAttribute('data-job-id');
-      if (!await showAppConfirm(`Delete job ${jobId}? Its schedule and watcher go with it.`, { danger: true })) return;
+      if (!await showAppConfirm(`Delete job ${jobDisplayNameById(jobId)}? Its schedule and watcher go with it.`, { danger: true })) return;
       const jobs = (currentConfig.jobs || []).filter(j => j.id !== jobId);
       try {
         const res = await fetch('/api/config', {
@@ -741,7 +741,7 @@ function wireJobRowActions() {
           body: JSON.stringify({ jobs })
         });
         if (res.ok) {
-          showToast(`Job ${jobId} deleted.`, 'success');
+          showToast(`Job ${jobDisplayNameById(jobId)} deleted.`, 'success');
         } else {
           const err = await res.json();
           showToast(`Error: ${err.error}`, 'error');
@@ -776,6 +776,9 @@ function jobFromForm(existing) {
     excludePatterns: '',
     includePatterns: ''
   };
+  // A cleared name is removed rather than stored empty, so the ID shows again.
+  const name = document.getElementById('job-name').value.trim();
+  if (name) job.name = name; else delete job.name;
   job.connectionId = jobConnectionSelect.value;
   job.direction = direction;
   job.source = jobSource.value.trim();
@@ -804,6 +807,20 @@ function jobFromForm(existing) {
   return job;
 }
 
+// What a job is called in the UI: its name when it has one, else its ID.
+// The ID stays the job's key everywhere (routes, logs, history); a name is
+// only a label and can change at any time.
+function jobDisplayName(job) {
+  if (!job) return '';
+  const name = typeof job.name === 'string' ? job.name.trim() : '';
+  return name || job.id;
+}
+
+// A job by ID, labelled for a message: "Movies to NAS" or the bare ID.
+function jobDisplayNameById(jobId) {
+  return jobDisplayName(jobById(jobId)) || jobId;
+}
+
 function loadJobIntoForm(job) {
   const direction = job ? job.direction : 'pull';
   (jobDirectionPull.parentElement || jobDirectionPull).classList.toggle('active', direction === 'pull');
@@ -815,6 +832,10 @@ function loadJobIntoForm(job) {
     return `<option value="${escapeHtml(c.id)}" ${job && job.connectionId === c.id ? 'selected' : ''}>${escapeHtml(c.name || c.id)}</option>`;
   }).join('');
 
+  document.getElementById('job-name').value = job ? (job.name || '') : '';
+  document.getElementById('job-name-hint').textContent = job
+    ? `Shown in the job list, the explorer and notifications. Optional; without one the ID ${job.id} is shown. Renaming never changes the ID`
+    : 'Shown in the job list, the explorer and notifications. Optional; without one the job\'s ID is shown. Renaming never changes the ID';
   jobSource.value = job ? (job.source || '') : '';
   jobTarget.value = job ? (job.target || '') : '';
   jobEnabled.checked = job ? !!(direction === 'pull' ? job.pullEnabled : job.pushEnabled) : true;
@@ -909,7 +930,7 @@ function openJobEditor(jobId) {
   }
   editingJobId = jobId || null;
   const job = jobId ? jobById(jobId) : null;
-  jobDrawerTitle.textContent = job ? `Edit job ${job.id}` : 'Add job';
+  jobDrawerTitle.textContent = job ? `Edit job ${jobDisplayName(job)}` : 'Add job';
   jobDeleteBtn.style.display = job ? 'inline-flex' : 'none';
   // The direction is part of a job's identity; choosing it is for new jobs.
   jobDirectionPull.disabled = !!job;
@@ -965,7 +986,8 @@ jobThrottleDayCheckboxes.forEach(cb => {
 
 jobDeleteBtn.addEventListener('click', async () => {
   if (!editingJobId) return;
-  if (!await showAppConfirm(`Delete job ${editingJobId}? Its schedule and watcher go with it.`, { danger: true })) return;
+  const deletedLabel = jobDisplayNameById(editingJobId);
+  if (!await showAppConfirm(`Delete job ${deletedLabel}? Its schedule and watcher go with it.`, { danger: true })) return;
   const jobs = (currentConfig.jobs || []).filter(j => j.id !== editingJobId);
   try {
     const res = await fetch('/api/config', {
@@ -975,7 +997,7 @@ jobDeleteBtn.addEventListener('click', async () => {
     });
     if (res.ok) {
       closeJobEditor();
-      showToast(`Job ${editingJobId} deleted.`, 'success');
+      showToast(`Job ${deletedLabel} deleted.`, 'success');
     } else {
       const err = await res.json();
       showToast(`Error: ${err.error}`, 'error');
@@ -1005,7 +1027,7 @@ jobForm.addEventListener('submit', async (e) => {
       body: JSON.stringify({ connections: currentConfig.connections, jobs })
     });
     if (res.ok) {
-      showToast(`Job ${job.id} saved.`, 'success');
+      showToast(`Job ${jobDisplayName(job)} saved.`, 'success');
       closeJobEditor();
     } else {
       const err = await res.json();
@@ -1219,6 +1241,31 @@ function renderConnectionSelector() {
   });
 }
 
+// Shows the fields of the protocol the form has selected: FTPS logs in with a
+// password over TLS, so the SSH key and host key panel is SFTP-only, and the
+// certificate toggle is FTPS-only. The port placeholder and hint follow the
+// protocol's default; a port the user typed is left alone, except the other
+// protocol's default, which is cleared so the new default applies.
+function applyProtocolToForm() {
+  const ftps = document.getElementById('protocol').value === 'ftps';
+  const portInput = document.getElementById('port');
+  const portHint = document.getElementById('port-hint');
+  portInput.placeholder = ftps ? '21' : '22';
+  if (portInput.value.trim() === (ftps ? '22' : '21')) portInput.value = '';
+  if (portHint) {
+    portHint.textContent = ftps
+      ? 'Port of the FTPS server (explicit TLS), 21 by default'
+      : 'Port of the SFTP server, 22 by default';
+  }
+  document.getElementById('host').placeholder = ftps ? 'e.g. ftp.example.com' : 'e.g. sftp.example.com';
+  document.getElementById('pass').placeholder = ftps ? 'FTP account password' : 'leave empty if using SSH keys';
+  const sshPanel = document.getElementById('ssh-panel');
+  if (sshPanel) sshPanel.style.display = ftps ? 'none' : '';
+  const verifyGroup = document.getElementById('ftps-verify-group');
+  if (verifyGroup) verifyGroup.style.display = ftps ? '' : 'none';
+}
+document.getElementById('protocol').addEventListener('change', applyProtocolToForm);
+
 // Load a specific connection into the settings form
 function loadConnectionIntoForm(connectionId) {
   const connection = connectionById(connectionId);
@@ -1231,6 +1278,9 @@ function loadConnectionIntoForm(connectionId) {
       element.value = connection[field] !== undefined ? connection[field] : '';
     }
   });
+  document.getElementById('protocol').value = connection.protocol === 'ftps' ? 'ftps' : 'sftp';
+  document.getElementById('ftpsVerifyCertificate').checked = connection.ftpsVerifyCertificate !== false;
+  applyProtocolToForm();
 
   // Deep-clone so edits (including a mid-edit type switch or add/remove)
   // don't mutate the connection object until the form is actually saved.
@@ -1259,6 +1309,8 @@ function saveSelectedConnectionFromForm() {
   const connection = connectionById(selectedConnectionId);
   if (!connection) return;
 
+  connection.protocol = document.getElementById('protocol').value === 'ftps' ? 'ftps' : 'sftp';
+  connection.ftpsVerifyCertificate = document.getElementById('ftpsVerifyCertificate').checked;
   connection.host = document.getElementById('host').value.trim();
   connection.port = document.getElementById('port').value.trim();
   connection.login = document.getElementById('login').value.trim();
@@ -1513,7 +1565,11 @@ btnTestConnection.addEventListener('click', async () => {
     const res = await fetch('/api/test-connection', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ connectionId, host, port, login, pass })
+      body: JSON.stringify({
+        connectionId, host, port, login, pass,
+        protocol: document.getElementById('protocol').value,
+        ftpsVerifyCertificate: document.getElementById('ftpsVerifyCertificate').checked
+      })
     });
 
     const result = await res.json();
@@ -1606,7 +1662,7 @@ function renderLogSourceOptions() {
   for (const job of jobsState) {
     if (!job || !job.id) continue;
     const direction = job.direction === 'pull' ? 'download' : 'upload';
-    options.push({ value: job.id, label: `${job.id} (${direction})` });
+    options.push({ value: job.id, label: `${jobDisplayNameById(job.id)} (${direction})` });
   }
   const known = new Set(options.map((o) => o.value));
   if (!known.has(activeLogTarget)) activeLogTarget = 'app';
@@ -1658,7 +1714,7 @@ if (btnToggleRawLogs) {
 
 if (btnClearServerLogs) {
   btnClearServerLogs.addEventListener('click', async () => {
-    const what = activeLogTarget === 'app' ? 'the app log' : `the log of job ${activeLogTarget}`;
+    const what = activeLogTarget === 'app' ? 'the app log' : `the log of job ${jobDisplayNameById(activeLogTarget)}`;
     if (!await showAppConfirm(`Are you sure you want to permanently delete ${what} on the server? This cannot be undone.`, { danger: true })) {
       return;
     }
@@ -1706,7 +1762,7 @@ async function fetchLogs(target = activeLogTarget) {
       } else {
         consoleOutput.textContent = target === 'app'
           ? 'No app log lines yet.'
-          : `No log lines for job ${target} yet.`;
+          : `No log lines for job ${jobDisplayNameById(target)} yet.`;
       }
       consoleOutput.parentElement.scrollTop = consoleOutput.parentElement.scrollHeight;
     }
@@ -2224,7 +2280,11 @@ if (btnSshAuthorize) {
       const res = await fetch('/api/ssh/authorize', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ connectionId, host, port, login, pass })
+        body: JSON.stringify({
+        connectionId, host, port, login, pass,
+        protocol: document.getElementById('protocol').value,
+        ftpsVerifyCertificate: document.getElementById('ftpsVerifyCertificate').checked
+      })
       });
       const data = await res.json();
       if (res.ok && data.success) {
@@ -2397,7 +2457,7 @@ function renderExplorerJobSelect() {
   select.innerHTML = jobs.map(job => {
     const connection = connectionById(job.connectionId);
     const dir = job.direction === 'pull' ? 'Download' : 'Upload';
-    return `<option value="${escapeHtml(job.id)}" ${job.id === explorerJobId ? 'selected' : ''}>${escapeHtml(job.id)} (${dir} · ${escapeHtml(connection ? connection.name || connection.id : '?')})</option>`;
+    return `<option value="${escapeHtml(job.id)}" ${job.id === explorerJobId ? 'selected' : ''}>${escapeHtml(jobDisplayName(job))} (${dir} · ${escapeHtml(connection ? connection.name || connection.id : '?')})</option>`;
   }).join('');
   updateExplorerBaseLabels();
 }
@@ -3711,6 +3771,8 @@ function initConnectionManager() {
       currentConfig.connections.push({
         id,
         name: name.trim(),
+        protocol: 'sftp',
+        ftpsVerifyCertificate: true,
         host: '',
         port: '22',
         login: '',
