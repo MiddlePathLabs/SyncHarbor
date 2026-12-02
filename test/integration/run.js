@@ -184,14 +184,28 @@ async function runParallel(selected, jobs) {
   const timings = readTimings();
   const guess = (s) => s.tests.reduce((sum, t) => sum + (t.slow ? 120 : 10), 0);
   const queue = suitesOf(selected)
-    .map((s) => ({ ...s, weight: timings[s.name] ?? guess(s) }))
+    .map((s) => ({ ...s, weight: timings[s.name] ?? guess(s), nfs: s.tests.some((t) => t.nfs) }))
     .sort((a, b) => b.weight - a.weight);
   console.log(`# ${queue.length} suites, ${jobs} at a time`);
 
+  // At most one suite with NFS tests runs at a time (see lib/runner.js). A
+  // lane that finds only NFS suites left while one is running waits for it
+  // to finish, then takes the next.
+  let nfsFree = null;   // a promise while an NFS suite runs, resolved when it ends
+  let releaseNfs = () => {};
+  const next = () => {
+    const i = queue.findIndex((s) => !(s.nfs && nfsFree));
+    return i === -1 ? null : queue.splice(i, 1)[0];
+  };
+
   const totals = { passed: 0, failed: 0, skipped: 0 };
   const lane = async () => {
-    for (let s = queue.shift(); s; s = queue.shift()) {
+    while (queue.length) {
+      const s = next();
+      if (!s) { await nfsFree; continue; }
+      if (s.nfs) nfsFree = new Promise((resolve) => { releaseNfs = resolve; });
       const r = await runWorker(s, children);
+      if (s.nfs) { nfsFree = null; releaseNfs(); }
       // The worker's own header and summary lines are dropped: the suite
       // heading below replaces the first, the run's total the second.
       const body = r.text.split('\n')

@@ -45,9 +45,15 @@ most `LSM_TEST_JOBS` at a time, longest first (it remembers each suite's
 time in `.timings.json`, which git ignores). Each worker is a run of its
 own: its own run id, network, SFTP server, NFS server and mounts. The tests
 of one suite keep their order in one worker, and a suite's output is
-printed in one piece when it finishes. With six workers a full run takes
-about as long as its longest suite, "processes and the run guard" (about
-three minutes), most of which is the hard-NFS-mount test.
+printed in one piece when it finishes.
+
+The suites with NFS tests never run at the same time. Every worker's NFS
+server runs in the docker host's one kernel, and on a Linux host a second
+server does not come up while another one is serving. The runner finds those
+tests by their use of `h.nfs` (or `nfsOrSkip`); `{ nfs: true }` as a test's
+options says so explicitly. The three NFS suites, about five minutes
+together, are therefore the length of a full run, while every other suite
+runs beside them.
 
 A test's app containers and volumes are removed when the test ends
 (`LSM_TEST_KEEP=1` keeps them, for looking around after a failure) instead

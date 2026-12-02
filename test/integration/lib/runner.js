@@ -7,8 +7,18 @@
 const registry = [];
 let prefix = '';
 
+// A test that uses the NFS export. Every worker's NFS server runs in the
+// docker host's one kernel, and on a Linux host a second one does not come
+// up while another is serving, so the parallel runner never runs two suites
+// with NFS tests at once. Read from the test's own code (h.nfs, nfsOrSkip)
+// so a new NFS test cannot forget to say so; `{ nfs: true }` also works.
+const usesNfs = (fn) => /\bh\.nfs\b|\bnfsOrSkip\b/.test(String(fn));
+
 function test(name, fn, opts = {}) {
-  registry.push({ name: prefix ? `${prefix} ${name}` : name, fn, suite: prefix, slow: !!opts.slow });
+  registry.push({
+    name: prefix ? `${prefix} ${name}` : name, fn, suite: prefix,
+    slow: !!opts.slow, nfs: opts.nfs !== undefined ? !!opts.nfs : usesNfs(fn)
+  });
 }
 
 // Groups tests under a heading. Purely for the report's readability.
