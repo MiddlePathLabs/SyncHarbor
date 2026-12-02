@@ -7,7 +7,9 @@ const {
   parseRemoteListingProbe,
   parseFindEntries,
   remoteListingDirectories,
-  inspectRemoteListing
+  inspectRemoteListing,
+  preCheckProgress,
+  describePreCheckTimeout
 } = require('../../lib/remote-listing.js');
 
 const remoteDir = '/downloads/A';
@@ -333,4 +335,38 @@ test('a failed directory metadata listing blocks the destructive run', () => {
   });
 
   assert.equal(result.state, 'failed');
+});
+
+// A timed-out pre-check says how far it got, so a hung login and a large tree
+// that needed more time no longer read the same.
+test('pre-check progress with nothing listed reads as a login that never answered', () => {
+  const progress = preCheckProgress({ probe: 'first', stdout: `${M.firstStart}\n` });
+  assert.equal(progress.entries, 0);
+  assert.equal(progress.loggedIn, false);
+  assert.equal(
+    describePreCheckTimeout({ reason: 'idle', idleMs: 60000, totalMs: 61000, progress, stderr: '' }),
+    'Remote listing pre-check timed out: no response for 60s during the first listing; nothing listed yet, so the login or the first folder never answered.'
+  );
+});
+
+test('pre-check progress counts entries and folder details in the verification probe', () => {
+  const stdout = [
+    M.secondStart, '/data/a/', '/data/a/1.mkv', '/data/b/', '/data/b/2.mkv', M.secondEnd,
+    M.metadataStart(0), '-rw-r--r-- 1 u g 1 Jan 1 00:00 1.mkv', M.metadataEnd(0),
+    M.metadataStart(1)
+  ].join('\n');
+  const progress = preCheckProgress({ probe: 'verify', stdout, directoryCount: 3 });
+  assert.equal(progress.entries, 5);
+  assert.equal(progress.loggedIn, true);
+  assert.equal(progress.stage, 'reading folder details (1 of 3 folders done)');
+  assert.equal(
+    describePreCheckTimeout({ reason: 'total', idleMs: 60000, totalMs: 15 * 60 * 1000, progress, stderr: 'line one\nmirror: Fatal error: max-retries exceeded\n' }),
+    'Remote listing pre-check timed out: still listing after 15 min during reading folder details (1 of 3 folders done); 5 entries listed so far. lftp said: line one / mirror: Fatal error: max-retries exceeded'
+  );
+});
+
+test('pre-check progress before any folder details is the verification listing', () => {
+  const progress = preCheckProgress({ probe: 'verify', stdout: `${M.secondStart}\n/data/\n`, directoryCount: 1 });
+  assert.equal(progress.stage, 'the verification listing');
+  assert.equal(progress.entries, 1);
 });
