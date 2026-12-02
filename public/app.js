@@ -2438,8 +2438,11 @@ modalTabBtns.forEach(btn => {
 
 // Last-fetched directory listing per pane, cached so sort/filter changes can
 // re-render instantly without a network round-trip.
-let lastLocalFiles = [];
-let lastRemoteFiles = [];
+let lastLocalFiles = null;
+let lastRemoteFiles = null;
+let localListingRequest = 0;
+let remoteListingRequest = 0;
+let explorerMatchNames = new Set();
 
 // Multi-select state: keyed by full path (unique within a directory, unlike
 // name alone once you factor in re-renders), value holds what batch actions
@@ -2480,6 +2483,73 @@ function filterFiles(files, filterText) {
   if (!filterText) return files;
   const lower = filterText.toLowerCase();
   return files.filter(f => f.name.toLowerCase().includes(lower));
+}
+
+const explorerMatchButton = document.getElementById('btn-explorer-matches');
+const explorerMatchCount = document.getElementById('explorer-match-count');
+const explorerMatchStatus = document.getElementById('explorer-match-status');
+
+function updateExplorerMatchRows(fileList) {
+  fileList.querySelectorAll('.explorer-row-checkbox[data-isdir="false"]').forEach(checkbox => {
+    const row = checkbox.closest('tr');
+    const matches = explorerMatchNames.has(checkbox.dataset.name);
+    row.classList.toggle('explorer-match', matches);
+    row.querySelector('.explorer-match-note').hidden = !matches;
+  });
+}
+
+function updateExplorerMatches() {
+  if (!explorerMatchButton) return;
+  const enabled = explorerMatchButton.getAttribute('aria-pressed') === 'true';
+  const ready = lastLocalFiles !== null && lastRemoteFiles !== null;
+  explorerMatchNames = new Set();
+
+  if (enabled && ready) {
+    const localFiles = new Map(lastLocalFiles.filter(file => !file.isDirectory).map(file => [file.name, file]));
+    for (const remote of lastRemoteFiles) {
+      // Older remote listings can omit the time of day. Their parsed epoch is
+      // suitable for sorting, but it cannot establish a minute-level match.
+      if (remote.isDirectory || !/\d{2}:\d{2}$/.test(remote.mtime)) continue;
+      const local = localFiles.get(remote.name);
+      if (local && Number.isSafeInteger(remote.size) && local.size === remote.size &&
+          Number.isFinite(local.mtimeEpoch) && Number.isFinite(remote.mtimeEpoch) &&
+          Math.floor(local.mtimeEpoch / 60000) === Math.floor(remote.mtimeEpoch / 60000)) {
+        explorerMatchNames.add(remote.name);
+      }
+    }
+  }
+
+  const count = explorerMatchNames.size;
+  explorerMatchCount.textContent = enabled && ready ? ` (${count})` : '';
+  explorerMatchStatus.textContent = !enabled ? '' : ready
+    ? `${count} matching ${count === 1 ? 'file' : 'files'} in the two folders.`
+    : 'Both folder listings are needed to compare files.';
+
+  updateExplorerMatchRows(document.getElementById('local-file-list'));
+  updateExplorerMatchRows(document.getElementById('remote-file-list'));
+}
+
+explorerMatchButton?.addEventListener('click', () => {
+  const enabled = explorerMatchButton.getAttribute('aria-pressed') === 'true';
+  explorerMatchButton.setAttribute('aria-pressed', String(!enabled));
+  updateExplorerMatches();
+});
+
+function explorerParentRow(currentPath) {
+  return `
+    <tr class="explorer-parent-row" ${currentPath === '/' ? 'aria-hidden="true"' : ''}>
+      <td></td>
+      <td>
+        <button type="button" class="explorer-row-item directory parent-directory" aria-label="Go to parent folder" ${currentPath === '/' ? 'disabled' : ''}>
+          <i data-lucide="corner-left-up"></i>
+          <span>..</span>
+        </button>
+      </td>
+      <td>--</td>
+      <td>--</td>
+      <td></td>
+    </tr>
+  `;
 }
 
 // The job the explorer is pointed at, from the client config.
@@ -2630,6 +2700,7 @@ if (remoteFilterInputEl) {
 const localSelectAllEl = document.getElementById('local-select-all');
 if (localSelectAllEl) {
   localSelectAllEl.addEventListener('change', (e) => {
+    if (!lastLocalFiles) return;
     const visible = sortFiles(filterFiles(lastLocalFiles, localFilterText), localSortColumn, localSortDir);
     if (e.target.checked) {
       visible.forEach(f => {
@@ -2646,6 +2717,7 @@ if (localSelectAllEl) {
 const remoteSelectAllEl = document.getElementById('remote-select-all');
 if (remoteSelectAllEl) {
   remoteSelectAllEl.addEventListener('change', (e) => {
+    if (!lastRemoteFiles) return;
     const visible = sortFiles(filterFiles(lastRemoteFiles, remoteFilterText), remoteSortColumn, remoteSortDir);
     if (e.target.checked) {
       visible.forEach(f => {
@@ -2996,17 +3068,28 @@ async function loadLocalExplorer() {
   const fileList = document.getElementById('local-file-list');
   if (!fileList) return;
 
+  const request = ++localListingRequest;
+  const jobId = explorerJobId;
+  const requestedPath = currentLocalPath;
+  const isCurrent = () => request === localListingRequest && jobId === explorerJobId;
+  lastLocalFiles = null;
   selectedLocalPaths.clear();
+  localSelectAllEl.checked = false;
+  localSelectAllEl.disabled = true;
+  updateLocalBatchBar();
   fileList.innerHTML = '<tr><td colspan="5" class="empty-list state-cell"><i data-lucide="loader-2" class="spin"></i>Loading...</td></tr>';
+  updateExplorerMatches();
   lucide.createIcons();
 
   try {
-    const res = await fetch(`/api/explorer/local?jobId=${encodeURIComponent(explorerJobId)}&path=${encodeURIComponent(currentLocalPath)}`);
+    const res = await fetch(`/api/explorer/local?jobId=${encodeURIComponent(jobId)}&path=${encodeURIComponent(requestedPath)}`);
+    if (!isCurrent()) return;
     if (!res.ok) {
       // A20: a folder that is not there is the user's to create, by hand,
       // through the button this branch renders.
       if (res.status === 404) {
         const data = await res.json().catch(() => ({}));
+        if (!isCurrent()) return;
         fileList.innerHTML = `
           <tr>
             <td colspan="5" class="explorer-empty">
@@ -3051,14 +3134,20 @@ async function loadLocalExplorer() {
       throw new Error((await res.json().catch(() => ({}))).error || await res.text());
     }
     const files = await res.json();
+    if (!isCurrent()) return;
     lastLocalFiles = files;
+    localSelectAllEl.disabled = false;
+    updateExplorerMatches();
     renderLocalFileList(files);
   } catch (err) {
+    if (!isCurrent()) return;
     fileList.innerHTML = `<tr><td colspan="5" class="empty-list state-cell error">Error: ${escapeHtml(err.message || err)}</td></tr>`;
   }
 }
 
 function renderLocalFileList(files) {
+  if (!files) return;
+
   const fileList = document.getElementById('local-file-list');
   renderBreadcrumbs('local-breadcrumbs', currentLocalPath, (targetPath) => {
     currentLocalPath = targetPath;
@@ -3066,45 +3155,11 @@ function renderLocalFileList(files) {
   });
   updateLocalSortIndicators();
 
-  let html = '';
-  if (currentLocalPath !== '/') {
-    html += `
-      <tr class="explorer-parent-row">
-        <td></td>
-        <td>
-          <span class="explorer-row-item directory parent-directory">
-            <i data-lucide="corner-left-up"></i>
-            <span>..</span>
-          </span>
-        </td>
-        <td>--</td>
-        <td>--</td>
-        <td></td>
-      </tr>
-    `;
-  }
-
-  const visibleFiles = sortFiles(filterFiles(files || [], localFilterText), localSortColumn, localSortDir);
-
-  if (!visibleFiles || visibleFiles.length === 0) {
-    const emptyMsg = (files && files.length > 0) ? 'No items match your filter' : 'Folder is empty';
-    if (currentLocalPath === '/') {
-      fileList.innerHTML = `<tr><td colspan="5" class="empty-list">${emptyMsg}</td></tr>`;
-    } else {
-      fileList.innerHTML = html + `<tr><td colspan="5" class="empty-list">${emptyMsg}</td></tr>`;
-      lucide.createIcons();
-      const parentRow = fileList.querySelector('.explorer-parent-row');
-      if (parentRow) {
-        parentRow.addEventListener('click', () => {
-          const parts = currentLocalPath.split('/').filter(Boolean);
-          parts.pop();
-          currentLocalPath = '/' + parts.join('/');
-          loadLocalExplorer();
-        });
-      }
-    }
-    updateLocalBatchBar();
-    return;
+  let html = explorerParentRow(currentLocalPath);
+  const visibleFiles = sortFiles(filterFiles(files, localFilterText), localSortColumn, localSortDir);
+  if (visibleFiles.length === 0) {
+    const emptyMsg = files.length > 0 ? 'No items match your filter' : 'Folder is empty';
+    html += `<tr><td colspan="5" class="empty-list">${emptyMsg}</td></tr>`;
   }
 
   visibleFiles.forEach(f => {
@@ -3121,6 +3176,7 @@ function renderLocalFileList(files) {
           <span class="${rowClass}" data-name="${escapeHtml(f.name)}" data-isdir="${f.isDirectory}">
             <i data-lucide="${icon}"></i>
             <span>${escapeHtml(f.name)}</span>
+            <span class="sr-only explorer-match-note" hidden>Matches the file in the other pane</span>
           </span>
         </td>
         <td>${displaySize}</td>
@@ -3140,18 +3196,16 @@ function renderLocalFileList(files) {
     `;
   });
   fileList.innerHTML = html;
+  updateExplorerMatchRows(fileList);
   lucide.createIcons();
   updateLocalBatchBar();
 
-  const parentRow = fileList.querySelector('.explorer-parent-row');
-  if (parentRow) {
-    parentRow.addEventListener('click', () => {
-      const parts = currentLocalPath.split('/').filter(Boolean);
-      parts.pop();
-      currentLocalPath = '/' + parts.join('/');
-      loadLocalExplorer();
-    });
-  }
+  fileList.querySelector('.explorer-parent-row:not([aria-hidden])')?.addEventListener('click', () => {
+    const parts = currentLocalPath.split('/').filter(Boolean);
+    parts.pop();
+    currentLocalPath = '/' + parts.join('/');
+    loadLocalExplorer();
+  });
 
   fileList.querySelectorAll('.explorer-row-item:not(.parent-directory)').forEach(item => {
     item.addEventListener('click', () => {
@@ -3312,23 +3366,39 @@ async function loadRemoteExplorer() {
   const fileList = document.getElementById('remote-file-list');
   if (!fileList) return;
 
+  const request = ++remoteListingRequest;
+  const jobId = explorerJobId;
+  const requestedPath = currentRemotePath;
+  const isCurrent = () => request === remoteListingRequest && jobId === explorerJobId;
+  lastRemoteFiles = null;
   selectedRemotePaths.clear();
+  remoteSelectAllEl.checked = false;
+  remoteSelectAllEl.disabled = true;
+  updateRemoteBatchBar();
   fileList.innerHTML = '<tr><td colspan="5" class="empty-list state-cell"><i data-lucide="loader-2" class="spin"></i>Loading...</td></tr>';
+  updateExplorerMatches();
   lucide.createIcons();
 
   try {
-    const res = await fetch(`/api/explorer/remote?jobId=${encodeURIComponent(explorerJobId)}&path=${encodeURIComponent(currentRemotePath)}`);
+    const res = await fetch(`/api/explorer/remote?jobId=${encodeURIComponent(jobId)}&path=${encodeURIComponent(requestedPath)}`);
+    if (!isCurrent()) return;
     if (!res.ok) {
       // A19: listing outside the job's remote folder needs the user's say-so.
       let data = null;
       try { data = await res.json(); } catch (e) { /* not ours */ }
+      if (!isCurrent()) return;
       if (res.status === 403 && data && data.confirmRequired) {
         const ok = await showAppConfirm(`${data.error}`, { danger: true });
+        if (!isCurrent()) return;
         if (ok) {
-          const confirmed = await fetch(`/api/explorer/remote?jobId=${encodeURIComponent(explorerJobId)}&path=${encodeURIComponent(currentRemotePath)}&confirm=true`);
+          const confirmed = await fetch(`/api/explorer/remote?jobId=${encodeURIComponent(jobId)}&path=${encodeURIComponent(requestedPath)}&confirm=true`);
+          if (!isCurrent()) return;
           if (confirmed.ok) {
             const files = await confirmed.json();
+            if (!isCurrent()) return;
             lastRemoteFiles = files;
+            remoteSelectAllEl.disabled = false;
+            updateExplorerMatches();
             renderRemoteFileList(files);
             return;
           }
@@ -3339,9 +3409,13 @@ async function loadRemoteExplorer() {
       throw new Error((data && data.error) || 'Server error');
     }
     const files = await res.json();
+    if (!isCurrent()) return;
     lastRemoteFiles = files;
+    remoteSelectAllEl.disabled = false;
+    updateExplorerMatches();
     renderRemoteFileList(files);
   } catch (err) {
+    if (!isCurrent()) return;
     const errorMsg = err.message || String(err);
     const isNoSuchFile = errorMsg.includes('No such file') || errorMsg.includes('does not exist') || errorMsg.includes('Access failed');
     if (isNoSuchFile) {
@@ -3396,6 +3470,8 @@ async function loadRemoteExplorer() {
 }
 
 function renderRemoteFileList(files) {
+  if (!files) return;
+
   const fileList = document.getElementById('remote-file-list');
   renderBreadcrumbs('remote-breadcrumbs', currentRemotePath, (targetPath) => {
     currentRemotePath = targetPath;
@@ -3403,45 +3479,11 @@ function renderRemoteFileList(files) {
   });
   updateRemoteSortIndicators();
 
-  let html = '';
-  if (currentRemotePath !== '/') {
-    html += `
-      <tr class="explorer-parent-row">
-        <td></td>
-        <td>
-          <span class="explorer-row-item directory parent-directory">
-            <i data-lucide="corner-left-up"></i>
-            <span>..</span>
-          </span>
-        </td>
-        <td>--</td>
-        <td>--</td>
-        <td></td>
-      </tr>
-    `;
-  }
-
-  const visibleFiles = sortFiles(filterFiles(files || [], remoteFilterText), remoteSortColumn, remoteSortDir);
-
-  if (!visibleFiles || visibleFiles.length === 0) {
-    const emptyMsg = (files && files.length > 0) ? 'No items match your filter' : 'Folder is empty';
-    if (currentRemotePath === '/') {
-      fileList.innerHTML = `<tr><td colspan="5" class="empty-list">${emptyMsg}</td></tr>`;
-    } else {
-      fileList.innerHTML = html + `<tr><td colspan="5" class="empty-list">${emptyMsg}</td></tr>`;
-      lucide.createIcons();
-      const parentRow = fileList.querySelector('.explorer-parent-row');
-      if (parentRow) {
-        parentRow.addEventListener('click', () => {
-          const parts = currentRemotePath.split('/').filter(Boolean);
-          parts.pop();
-          currentRemotePath = '/' + parts.join('/');
-          loadRemoteExplorer();
-        });
-      }
-    }
-    updateRemoteBatchBar();
-    return;
+  let html = explorerParentRow(currentRemotePath);
+  const visibleFiles = sortFiles(filterFiles(files, remoteFilterText), remoteSortColumn, remoteSortDir);
+  if (visibleFiles.length === 0) {
+    const emptyMsg = files.length > 0 ? 'No items match your filter' : 'Folder is empty';
+    html += `<tr><td colspan="5" class="empty-list">${emptyMsg}</td></tr>`;
   }
 
   visibleFiles.forEach(f => {
@@ -3458,6 +3500,7 @@ function renderRemoteFileList(files) {
           <span class="${rowClass}" data-name="${escapeHtml(f.name)}" data-isdir="${f.isDirectory}">
             <i data-lucide="${icon}"></i>
             <span>${escapeHtml(f.name)}</span>
+            <span class="sr-only explorer-match-note" hidden>Matches the file in the other pane</span>
           </span>
         </td>
         <td>${displaySize}</td>
@@ -3477,18 +3520,16 @@ function renderRemoteFileList(files) {
     `;
   });
   fileList.innerHTML = html;
+  updateExplorerMatchRows(fileList);
   lucide.createIcons();
   updateRemoteBatchBar();
 
-  const parentRow = fileList.querySelector('.explorer-parent-row');
-  if (parentRow) {
-    parentRow.addEventListener('click', () => {
-      const parts = currentRemotePath.split('/').filter(Boolean);
-      parts.pop();
-      currentRemotePath = '/' + parts.join('/');
-      loadRemoteExplorer();
-    });
-  }
+  fileList.querySelector('.explorer-parent-row:not([aria-hidden])')?.addEventListener('click', () => {
+    const parts = currentRemotePath.split('/').filter(Boolean);
+    parts.pop();
+    currentRemotePath = '/' + parts.join('/');
+    loadRemoteExplorer();
+  });
 
   fileList.querySelectorAll('.explorer-row-item:not(.parent-directory)').forEach(item => {
     item.addEventListener('click', () => {

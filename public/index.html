@@ -22,7 +22,7 @@
   <script src="/vendor/chart.umd.min.js"></script>
   <script src="/vendor/lucide.min.js"></script>
   <script src="/vendor/qrcode.js"></script>
-  <link rel="stylesheet" href="style.css?v=19">
+  <link rel="stylesheet" href="style.css?v=20">
 </head>
 <body>
   <div class="app-container">
@@ -168,6 +168,7 @@
               <span class="metric-label" id="stat-push-avg-label">Upload avg speed (7d)</span>
               <span class="metric-value" id="stat-push-avg-speed">0.00 Mbps</span>
               <span class="metric-sub" id="stat-push-avg-speed-mbs">0.00 MB/s</span>
+              <span class="metric-note">Updates after sync runs · Live speeds in Active uploads</span>
             </div>
           </div>
           <div class="dashboard-card metric-card">
@@ -175,6 +176,7 @@
               <span class="metric-label" id="stat-pull-avg-label">Download avg speed (7d)</span>
               <span class="metric-value" id="stat-pull-avg-speed">0.00 Mbps</span>
               <span class="metric-sub" id="stat-pull-avg-speed-mbs">0.00 MB/s</span>
+              <span class="metric-note">Updates after sync runs · Live speeds in Active downloads</span>
             </div>
           </div>
         </div>
@@ -734,6 +736,10 @@
         <h3>File Explorer</h3>
       </div>
       <div class="drawer-actions">
+        <button type="button" id="btn-explorer-matches" class="btn btn-secondary btn-small" aria-pressed="false" title="Compare file names, sizes, and modification times to the minute">
+          Highlight matches<span id="explorer-match-count" aria-hidden="true"></span>
+        </button>
+        <span id="explorer-match-status" class="sr-only" role="status"></span>
         <button id="btn-explorer-close" class="btn btn-icon-only" title="Close File Explorer">
           <i data-lucide="x"></i>
         </button>
@@ -1037,6 +1043,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=20"></script>
+  <script src="app.js?v=21"></script>
 </body>
 </html>

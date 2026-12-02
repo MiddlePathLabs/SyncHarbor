@@ -683,6 +683,13 @@ svg.logo-mark {
   font-weight: 400;
 }
 
+.metric-note {
+  grid-column: 1 / -1;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-muted);
+}
+
 /* Speed Chart Card */
 .chart-card {
   grid-column: 1 / -1;
@@ -1791,15 +1798,17 @@ input[type="checkbox"] {
 .explorer-container {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
+  grid-template-rows: auto auto auto minmax(0, 1fr);
+  column-gap: 16px;
   flex-grow: 1;
   min-height: 0;
   overflow: hidden;
 }
 
 .explorer-pane {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-row: 1 / -1;
+  grid-template-rows: subgrid;
   background: var(--card-bg);
   border: 1px solid var(--card-border);
   border-radius: 8px;
@@ -1946,6 +1955,7 @@ input[type="checkbox"] {
 
 .pane-content {
   overflow-y: auto;
+  scrollbar-gutter: stable;
   flex-grow: 1;
   min-height: 0;
   /* No top padding: the sticky header's `top: 0` catches at the scroll
@@ -1969,6 +1979,25 @@ input[type="checkbox"] {
 .explorer-table td {
   padding: 8px;
   border-bottom: 1px solid rgba(238, 240, 245, 0.06);
+}
+
+.explorer-pane .explorer-table {
+  table-layout: fixed;
+  min-width: 340px;
+}
+
+.explorer-pane th[data-sort="size"] { width: 9ch; }
+.explorer-pane th[data-sort="mtime"] { width: 19ch; }
+.explorer-pane th:last-child { width: 108px; }
+
+.explorer-pane .explorer-row-actions {
+  display: table-cell;
+  white-space: nowrap;
+}
+
+.explorer-pane .btn-explorer-action {
+  display: inline-flex;
+  vertical-align: middle;
 }
 
 /* Size and Modified are figures: mono, tabular and never wrapping. */
@@ -2120,6 +2149,36 @@ input[type="checkbox"] {
 
 .explorer-parent-row {
   cursor: pointer;
+}
+
+.explorer-parent-row .parent-directory {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  cursor: inherit;
+}
+
+.explorer-parent-row[aria-hidden="true"] {
+  visibility: hidden;
+}
+
+#btn-explorer-matches[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.explorer-pane tr.explorer-match {
+  background: color-mix(in srgb, var(--success) 14%, var(--card-bg));
+  box-shadow: inset 1px 0 var(--success);
+}
+
+.explorer-pane tr.explorer-match:hover {
+  background: color-mix(in srgb, var(--success) 20%, var(--card-bg));
+}
+
+.explorer-match .explorer-row-item svg {
+  color: var(--success);
 }
 
 /* Schedule Day Selector. The same chip is reused for notification events. */
@@ -2799,6 +2858,11 @@ input[type="checkbox"] {
     font-size: 13px;
   }
 
+  .explorer-drawer .drawer-header {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
   .explorer-drawer .explorer-container {
     grid-template-columns: 1fr;
     display: flex;
@@ -2810,6 +2874,8 @@ input[type="checkbox"] {
   }
 
   .explorer-drawer .explorer-pane {
+    display: flex;
+    flex-direction: column;
     height: 380px !important;
     min-height: 380px !important;
     flex-shrink: 0;
