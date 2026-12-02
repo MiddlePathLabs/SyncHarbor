@@ -6,7 +6,7 @@
 
 SyncHarbor is a web control panel for `lftp`. It pushes files from a local folder to an SFTP server and pulls them back down, using `lftp`'s segmented, parallel transfers, and runs those syncs on a schedule or the moment a file lands in the folder. It runs as one Docker container with a web UI for settings, live progress, logs and a two-pane file explorer.
 
-![The dashboard: push and pull status, live transfers and speed history](docs/screenshots/dashboard.png)
+![The dashboard: the job list with each job's status and schedule, a download in progress, and the speed history](docs/screenshots/dashboard.png)
 
 > [!WARNING]
 > This software is provided **as is, with no warranty, and is used entirely at your own risk**. It transfers and, depending on your settings, **permanently deletes files** on both your local machine and the remote host. Test with **Dry Run Mode** first and keep backups of anything irreplaceable. Read [Security](#security) and the [Disclaimer](#disclaimer) before deploying.
@@ -32,9 +32,11 @@ SyncHarbor is a web control panel for `lftp`. It pushes files from a local folde
 | | |
 |---|---|
 | ![The file explorer: local and remote panes side by side](docs/screenshots/file-explorer.png) | ![Live logs of a running sync](docs/screenshots/live-logs.png) |
-| **File explorer.** Push or pull one item, or a whole selection, between the two panes. | **Live logs.** The filtered view, with the full `lftp` output one click away. |
-| ![Connection settings for a profile](docs/screenshots/settings-connection.png) | ![Web security settings with two-factor sign-in](docs/screenshots/settings-security.png) |
-| **Connection settings.** Host, credentials, SSH keys and transfer tuning per profile. | **Web security.** Password and two-factor sign-in. |
+| **File explorer.** A job's local and remote folders side by side. Push or pull one item, or a whole selection. | **Live logs.** Each job's own log, with the full `lftp` output one click away. |
+| ![The job editor for a download job](docs/screenshots/job-editor.png) | ![Connection settings](docs/screenshots/settings-connection.png) |
+| **Job editor.** Folders, schedule, filters and behaviour for one job. | **Connection settings.** Host, credentials, SSH key and confirmed host key, per connection. |
+| ![Transfer tuning, notifications and web security settings](docs/screenshots/settings-security.png) | ![The sign-in page](docs/screenshots/login.png) |
+| **Tuning and security.** Transfer tuning, notification channels, and password and two-factor sign-in. | **Sign-in.** Once a password is set. |
 
 ## Quick start (Docker)
 
